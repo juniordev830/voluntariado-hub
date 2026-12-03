@@ -3,7 +3,6 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -19,7 +18,7 @@ public final class VolunteerHub {
     private static final class Shift {
         final String id;
         final String action;
-        final int capacity;
+        int capacity;
         final Set<String> enrolled = new LinkedHashSet<>();
 
         Shift(String id, String action, int capacity) {
@@ -51,11 +50,15 @@ public final class VolunteerHub {
         return value.strip();
     }
 
-    public synchronized ShiftView addShift(String id, String action, int capacity) {
-        id = token(id, "turno");
+    private static void validateCapacity(int capacity) {
         if (capacity < 1 || capacity > 10000) {
             throw new IllegalArgumentException("Capacidade deve ser de 1 a 10000");
         }
+    }
+
+    public synchronized ShiftView addShift(String id, String action, int capacity) {
+        id = token(id, "turno");
+        validateCapacity(capacity);
         if (shifts.containsKey(id)) {
             throw new IllegalArgumentException("Turno duplicado: " + id);
         }
@@ -71,6 +74,17 @@ public final class VolunteerHub {
         Shift shift = shifts.get(token(id, "turno"));
         if (shift == null) throw new IllegalArgumentException("Turno nao encontrado: " + id);
         return shift;
+    }
+
+    /** Adjusts capacity atomically without cancelling existing enrollments. */
+    public synchronized ShiftView resizeShift(String shiftId, int capacity) {
+        Shift shift = requireShift(shiftId);
+        validateCapacity(capacity);
+        if (capacity < shift.enrolled.size()) {
+            throw new IllegalStateException("Capacidade menor que o total de inscritos");
+        }
+        shift.capacity = capacity;
+        return shift.snapshot();
     }
 
     public synchronized ShiftView enroll(String shiftId, String volunteerId) {

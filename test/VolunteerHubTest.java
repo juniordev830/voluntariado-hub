@@ -287,8 +287,31 @@ public final class VolunteerHubTest {
         check(hub.listShifts().size() == 1000, "Limite nao deve alterar turnos cadastrados");
     }
 
+    private static void capacityAdjustmentPreservesEnrollments() {
+        VolunteerHub hub = new VolunteerHub();
+        VolunteerHub.ShiftView initial = hub.addShift("manha", "Mutirao", 2);
+        hub.enroll("manha", "ana");
+        hub.enroll("manha", "bia");
+
+        fails(IllegalStateException.class, () -> hub.resizeShift("manha", 1));
+        fails(IllegalArgumentException.class, () -> hub.resizeShift("manha", 0));
+        fails(IllegalArgumentException.class, () -> hub.resizeShift("manha", 10001));
+        fails(IllegalArgumentException.class, () -> hub.resizeShift("inexistente", 3));
+        check(hub.getShift("manha").capacity() == 2, "Falhas devem conservar a capacidade");
+
+        VolunteerHub.ShiftView expanded = hub.resizeShift("manha", 3);
+        check(expanded.enrolled() == 2 && expanded.available() == 1, "Deve liberar nova vaga");
+        hub.enroll("manha", "caio");
+        hub.cancel("manha", "bia");
+        VolunteerHub.ShiftView reduced = hub.resizeShift("manha", 2);
+        check(reduced.enrolled() == 2 && reduced.available() == 0, "Pode reduzir ate a ocupacao");
+        check(hub.shiftsForVolunteer("ana").equals(List.of(reduced)), "Inscricao deve ser preservada");
+        check(initial.capacity() == 2 && initial.enrolled() == 0, "Snapshot antigo permanece intacto");
+    }
+
     public static void main(String[] args) throws InterruptedException {
         capacityAndUniqueness();
+        capacityAdjustmentPreservesEnrollments();
         invalidInputs();
         rejectsUnsafeActionNames();
         respectsShiftCountLimit();

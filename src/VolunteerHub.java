@@ -215,6 +215,24 @@ public final class VolunteerHub {
         return List.copyOf(result);
     }
 
+    /**
+     * Returns shifts with at least the requested number of free places, in
+     * registration order. The immutable snapshot does not reserve any place.
+     */
+    public synchronized List<ShiftView> listAvailableShifts(int minimumPlaces) {
+        if (minimumPlaces < 1 || minimumPlaces > 10000) {
+            throw new IllegalArgumentException("Minimo de vagas deve ser de 1 a 10000");
+        }
+        List<ShiftView> result = new ArrayList<>();
+        for (Shift shift : shifts.values()) {
+            ShiftView view = shift.snapshot();
+            if (view.available() >= minimumPlaces) {
+                result.add(view);
+            }
+        }
+        return List.copyOf(result);
+    }
+
     public static void main(String[] args) {
         if (args.length != 0) {
             System.err.println("Uso: java -cp out VolunteerHub");

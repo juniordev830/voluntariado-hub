@@ -335,7 +335,75 @@ public final class VolunteerHubTest {
         check(hub.listShifts().size() == 3, "A consulta nao muda o catalogo");
     }
 
+    private static void swapPreservesCapacityAndUpdatesBothEnrollments() {
+        var hub = new VolunteerHub();
+        hub.addShift("manha", "Recepcao", 1);
+        hub.addShift("tarde", "Triagem", 1);
+        hub.enroll("manha", "p1");
+        hub.enroll("tarde", "p2");
+
+        var result = hub.swapEnrollments("manha", "p1", "tarde", "p2");
+        check(result.stream().map(VolunteerHub.ShiftView::id).toList().equals(List.of("manha", "tarde")),
+            "A ordem do resultado deve acompanhar a ordem da troca");
+        check(result.stream().allMatch(v -> v.available() == 0 && v.capacity() == 1),
+            "A troca deve preservar a capacidade mesmo com lotacao");
+        check(hub.shiftsForVolunteer("p1").get(0).id().equals("tarde"), "p1 deveria mudar de turno");
+        check(hub.shiftsForVolunteer("p2").get(0).id().equals("manha"), "p2 deveria mudar de turno");
+        fails(UnsupportedOperationException.class, result::clear);
+    }
+
+    private static void invalidSwapKeepsTheOriginalEnrollments() {
+        var hub = new VolunteerHub();
+        hub.addShift("manha", "Recepcao", 2);
+        hub.addShift("tarde", "Triagem", 2);
+        hub.enroll("manha", "p1");
+        hub.enroll("tarde", "p2");
+        fails(IllegalArgumentException.class, () -> hub.swapEnrollments("manha", "p1", "manha", "p2"));
+        fails(IllegalArgumentException.class, () -> hub.swapEnrollments("manha", "p1", "tarde", "p1"));
+        fails(IllegalStateException.class, () -> hub.swapEnrollments("manha", "p1", "tarde", "p3"));
+        hub.enroll("tarde", "p1");
+        fails(IllegalStateException.class, () -> hub.swapEnrollments("manha", "p1", "tarde", "p2"));
+        check(hub.shiftsForVolunteer("p1").size() == 2, "Inscricoes de p1 deveriam permanecer");
+        check(hub.shiftsForVolunteer("p2").get(0).id().equals("tarde"), "p2 nao deveria trocar");
+        check(hub.getShift("manha").enrolled() == 1, "Erro nao pode alterar a origem");
+    }
+
+    private static void identicalConcurrentSwapsApplyExactlyOnce() throws InterruptedException {
+        var hub = new VolunteerHub();
+        hub.addShift("manha", "Recepcao", 1);
+        hub.addShift("tarde", "Triagem", 1);
+        hub.enroll("manha", "p1");
+        hub.enroll("tarde", "p2");
+        var start = new CountDownLatch(1);
+        var accepted = new AtomicInteger();
+        var rejected = new AtomicInteger();
+        Runnable attempt = () -> {
+            try {
+                start.await();
+                hub.swapEnrollments("manha", "p1", "tarde", "p2");
+                accepted.incrementAndGet();
+            } catch (IllegalStateException expected) {
+                rejected.incrementAndGet();
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
+        };
+        var first = new Thread(attempt);
+        var second = new Thread(attempt);
+        first.start();
+        second.start();
+        start.countDown();
+        first.join();
+        second.join();
+        check(accepted.get() == 1 && rejected.get() == 1, "Somente uma troca pode ser aplicada");
+        check(hub.getShift("manha").available() == 0 && hub.getShift("tarde").available() == 0,
+            "Capacidade constante sob concorrencia");
+    }
+
     public static void main(String[] args) throws InterruptedException {
+        swapPreservesCapacityAndUpdatesBothEnrollments();
+        invalidSwapKeepsTheOriginalEnrollments();
+        identicalConcurrentSwapsApplyExactlyOnce();
         availableShiftLookup();
         capacityAndUniqueness();
         capacityAdjustmentPreservesEnrollments();

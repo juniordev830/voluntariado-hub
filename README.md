@@ -11,6 +11,7 @@ Primeiro MVP **Java 17** de cadastro de turnos e inscrições de voluntários fi
 - Rejeitar inscrição duplicada e terceira pessoa quando restam apenas duas vagas já preenchidas.
 - Cancelar uma inscrição, liberando a vaga de forma imediata.
 - Transferir inscrições entre turnos de maneira atômica, rejeitando destinos cheios ou duplicados sem perder a vaga de origem.
+- Trocar duas inscrições ativas entre turnos, mesmo lotados: `hub.swapEnrollments("manha", "p1", "tarde", "p2")`. A troca não altera a capacidade e só ocorre inteira. Se faltar uma inscrição de origem ou houver duplicidade no destino, nenhuma das duas muda.
 - Consultar vagas livres e inscrições por turno.
 - Listar turnos com pelo menos o número desejado de vagas livres: `hub.listAvailableShifts(2)` devolve uma lista imutável na ordem de cadastro. Consultar não reserva vagas.
 - Ajustar a capacidade de um turno com `hub.resizeShift("manha", 4)` sem cancelar inscrições. Se o novo limite for menor que o total de inscritos, a operação é rejeitada sem mudar o turno.

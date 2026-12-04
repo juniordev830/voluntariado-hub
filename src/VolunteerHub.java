@@ -139,6 +139,33 @@ public final class VolunteerHub {
     }
 
     /**
+     * Exchange two active enrollments in one operation, even if both shifts
+     * are full. Returns immutable snapshots in input shift order.
+     */
+    public synchronized List<ShiftView> swapEnrollments(
+            String firstShiftId, String firstVolunteerId,
+            String secondShiftId, String secondVolunteerId) {
+        Shift first = requireShift(firstShiftId);
+        Shift second = requireShift(secondShiftId);
+        String firstVolunteer = token(firstVolunteerId, "primeiro voluntario");
+        String secondVolunteer = token(secondVolunteerId, "segundo voluntario");
+        if (first == second || firstVolunteer.equals(secondVolunteer)) {
+            throw new IllegalArgumentException("Informe turnos e voluntarios distintos");
+        }
+        if (!first.enrolled.contains(firstVolunteer) || !second.enrolled.contains(secondVolunteer)) {
+            throw new IllegalStateException("As duas inscricoes de origem precisam estar ativas");
+        }
+        if (first.enrolled.contains(secondVolunteer) || second.enrolled.contains(firstVolunteer)) {
+            throw new IllegalStateException("Um dos voluntarios ja esta inscrito no turno de destino");
+        }
+        first.enrolled.remove(firstVolunteer);
+        second.enrolled.remove(secondVolunteer);
+        first.enrolled.add(secondVolunteer);
+        second.enrolled.add(firstVolunteer);
+        return List.of(first.snapshot(), second.snapshot());
+    }
+
+    /**
      * Assign a volunteer to the first available shift in caller priority order.
      * Check every candidate and existing enrollment before changing any shift,
      * so invalid input and full shifts cannot cause partial enrollment.

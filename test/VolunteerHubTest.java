@@ -309,7 +309,34 @@ public final class VolunteerHubTest {
         check(initial.capacity() == 2 && initial.enrolled() == 0, "Snapshot antigo permanece intacto");
     }
 
+    private static void availableShiftLookup() {
+        VolunteerHub hub = new VolunteerHub();
+        check(hub.listAvailableShifts(1).isEmpty(), "Catalogo vazio");
+        fails(IllegalArgumentException.class, () -> hub.listAvailableShifts(0));
+        fails(IllegalArgumentException.class, () -> hub.listAvailableShifts(10001));
+        hub.addShift("manha", "Mutirao", 2);
+        hub.addShift("tarde", "Doacoes", 3);
+        hub.addShift("noite", "Triagem", 1);
+        hub.enroll("noite", "voluntario-a");
+
+        List<VolunteerHub.ShiftView> old = hub.listAvailableShifts(2);
+        check(old.stream().map(VolunteerHub.ShiftView::id).toList().equals(List.of("manha", "tarde")),
+            "A ordem de cadastro e o limiar inclusivo devem ser preservados");
+        fails(UnsupportedOperationException.class, old::clear);
+        check(hub.listAvailableShifts(1).size() == 2, "Turno cheio deve ficar fora");
+        check(hub.listAvailableShifts(10000).isEmpty(), "Nenhum turno grande o suficiente");
+
+        hub.enroll("manha", "voluntario-b");
+        check(hub.listAvailableShifts(2).stream().map(VolunteerHub.ShiftView::id).toList()
+            .equals(List.of("tarde")), "Consulta atual deve refletir inscricao");
+        check(old.get(0).available() == 2, "Snapshot anterior permanece intacto");
+        hub.cancel("noite", "voluntario-a");
+        check(hub.listAvailableShifts(1).size() == 3, "Cancelamento deve tornar o turno visivel");
+        check(hub.listShifts().size() == 3, "A consulta nao muda o catalogo");
+    }
+
     public static void main(String[] args) throws InterruptedException {
+        availableShiftLookup();
         capacityAndUniqueness();
         capacityAdjustmentPreservesEnrollments();
         invalidInputs();

@@ -14,6 +14,7 @@ import java.util.Set;
  */
 public final class VolunteerHub {
     public record ShiftView(String id, String action, int capacity, int enrolled, int available) {}
+    public record ActionCapacity(int shifts, int capacity, int enrolled, int available) {}
 
     private static final class Shift {
         final String id;
@@ -258,6 +259,19 @@ public final class VolunteerHub {
             }
         }
         return List.copyOf(result);
+    }
+
+    /** Returns a point-in-time count of registrations, not distinct volunteers. */
+    public synchronized ActionCapacity capacityForAction(String action) {
+        String requested = description(action);
+        int matching = 0, capacity = 0, enrolled = 0;
+        for (Shift shift : shifts.values()) {
+            if (!shift.action.equals(requested)) continue;
+            matching++;
+            capacity += shift.capacity;
+            enrolled += shift.enrolled.size();
+        }
+        return new ActionCapacity(matching, capacity, enrolled, capacity - enrolled);
     }
 
     public static void main(String[] args) {

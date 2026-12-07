@@ -20,6 +20,10 @@ Primeiro MVP **Java 17** de cadastro de turnos e inscrições de voluntários fi
 - Simular uma inscrição com `previewFirstAvailable(List<String>, String)` sem ocupar vagas; a confirmação recalcula as regras para evitar usar uma prévia desatualizada.
 - Garantir que chamadas concorrentes no mesmo processo não ultrapassem a capacidade.
 
+A API Java `capacityForAction(nome)` soma turnos, capacidade, inscrições e
+vagas livres de uma ação pelo nome. Conta inscrições, não pessoas únicas,
+e não reserva vagas. Uma ação sem turnos retorna totais zero.
+
 ## Como executar
 
 Instale JDK 17+, na raiz:

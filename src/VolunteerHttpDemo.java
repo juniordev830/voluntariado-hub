@@ -1,0 +1,57 @@
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+/** A read-only loopback demonstration backed by the same Java domain as the CLI. */
+@Configuration(proxyBeanMethods = false)
+@EnableAutoConfiguration
+public class VolunteerHttpDemo {
+    public static void main(String[] args) {
+        application().run(args);
+    }
+
+    static SpringApplication application() {
+        var app = new SpringApplication(VolunteerHttpDemo.class);
+        app.setDefaultProperties(Map.of("server.address", "127.0.0.1"));
+        return app;
+    }
+
+    @Bean
+    VolunteerHub demoHub() {
+        var hub = new VolunteerHub();
+        hub.addShift("livros-manha", "Doação de livros", 4);
+        hub.addShift("livros-tarde", "Doação de livros", 2);
+        hub.addShift("horta", "Horta comunitária", 6);
+        return hub;
+    }
+
+    @RestController
+    static final class ShiftController {
+        private final VolunteerHub hub;
+
+        ShiftController(VolunteerHub hub) {
+            this.hub = hub;
+        }
+
+        @GetMapping("/api/turnos/disponiveis")
+        List<VolunteerHub.ShiftView> available(
+                @RequestParam(name = "acao", required = false) String acao,
+                @RequestParam(name = "minimo", defaultValue = "1") int minimo) {
+            try {
+                return acao == null ? hub.listAvailableShifts(minimo)
+                        : hub.listAvailableShifts(acao, minimo);
+            } catch (IllegalArgumentException error) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Filtro inválido", error);
+            }
+        }
+    }
+}

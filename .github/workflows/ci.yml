@@ -24,3 +24,6 @@ jobs:
       - run: mkdir -p out && javac -Xlint:all -Werror -d out src/VolunteerHub.java test/VolunteerHubTest.java
       - run: java -cp out VolunteerHubTest
       - run: java -cp out VolunteerHub
+
+      - name: Demonstracao Spring por HTTP
+        run: mvn --batch-mode --no-transfer-progress test

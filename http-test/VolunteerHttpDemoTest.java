@@ -1,0 +1,60 @@
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+class VolunteerHttpDemoTest {
+    @Test
+    void servesSyntheticAvailabilityAndDoesNotAllowMutation() throws Exception {
+        try (var app = (ServletWebServerApplicationContext) VolunteerHttpDemo.application()
+                .run("--server.port=0", "--spring.main.banner-mode=off")) {
+            assertEquals("127.0.0.1", app.getEnvironment().getProperty("server.address"));
+            var base = "http://127.0.0.1:" + app.getWebServer().getPort() + "/api/turnos/disponiveis";
+            var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+            var initial = send(client, base, "GET");
+            assertEquals(200, initial.statusCode());
+            assertTrue(initial.headers().firstValue("Content-Type").orElse("").contains("application/json"));
+
+            var json = JsonMapper.builder().build();
+            assertEquals(List.of("livros-manha", "livros-tarde", "horta"), ids(json.readTree(initial.body())));
+            var filtered = send(client, base + "?acao=Doa%C3%A7%C3%A3o%20de%20livros&minimo=3", "GET");
+            assertEquals(200, filtered.statusCode());
+            var matching = json.readTree(filtered.body());
+            assertEquals(List.of("livros-manha"), ids(matching));
+            assertEquals(4, matching.get(0).get("available").asInt());
+
+            var empty = send(client, base + "?minimo=7", "GET");
+            assertEquals(200, empty.statusCode());
+            assertEquals(List.of(), ids(json.readTree(empty.body())));
+            for (var query : List.of("?minimo=0", "?minimo=texto", "?acao=%20")) {
+                assertEquals(400, send(client, base + query, "GET").statusCode());
+            }
+            assertEquals(405, send(client, base, "POST").statusCode());
+            assertEquals(initial.body(), send(client, base, "GET").body());
+        }
+    }
+
+    private static List<String> ids(JsonNode shifts) {
+        List<String> ids = new ArrayList<>();
+        shifts.forEach(shift -> ids.add(shift.get("id").asString()));
+        return ids;
+    }
+
+    private static HttpResponse<String> send(HttpClient client, String uri, String method) throws Exception {
+        return client.send(HttpRequest.newBuilder(URI.create(uri)).timeout(Duration.ofSeconds(5))
+                .method(method, HttpRequest.BodyPublishers.noBody()).build(),
+                HttpResponse.BodyHandlers.ofString());
+    }
+}

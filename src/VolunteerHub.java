@@ -248,11 +248,24 @@ public final class VolunteerHub {
      * registration order. The immutable snapshot does not reserve any place.
      */
     public synchronized List<ShiftView> listAvailableShifts(int minimumPlaces) {
+        return availableShifts(null, minimumPlaces);
+    }
+
+    /**
+     * Same availability snapshot, limited to the exact action name (after
+     * trimming), just like capacityForAction.
+     */
+    public synchronized List<ShiftView> listAvailableShifts(String action, int minimumPlaces) {
+        return availableShifts(description(action), minimumPlaces);
+    }
+
+    private List<ShiftView> availableShifts(String action, int minimumPlaces) {
         if (minimumPlaces < 1 || minimumPlaces > 10000) {
             throw new IllegalArgumentException("Minimo de vagas deve ser de 1 a 10000");
         }
         List<ShiftView> result = new ArrayList<>();
         for (Shift shift : shifts.values()) {
+            if (action != null && !shift.action.equals(action)) continue;
             ShiftView view = shift.snapshot();
             if (view.available() >= minimumPlaces) {
                 result.add(view);

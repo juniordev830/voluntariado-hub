@@ -90,3 +90,25 @@ Nomes de ações rejeitam caracteres de controle (incluindo quebras de linha e e
 Como testaria o limite quando a última vaga recebe pedidos quase simultâneos? O [guia de engenharia reversa](docs/ENGENHARIA_REVERSA.md) reúne o mapa dos módulos e uma pergunta técnica baseada no projeto.
 
 Mantido por [João Junior](https://github.com/juniordev830).
+
+
+## Demonstração HTTP local (opcional)
+
+Com Java 17 e Maven, rode `mvn spring-boot:run` e consulte a disponibilidade
+dos turnos fictícios:
+
+```sh
+curl 'http://127.0.0.1:8080/api/turnos/disponiveis'
+curl --get 'http://127.0.0.1:8080/api/turnos/disponiveis'   --data-urlencode 'acao=Doação de livros' --data-urlencode 'minimo=3'
+```
+
+`acao` é opcional e corresponde ao nome exato após remover espaços nas pontas.
+`minimo` é inclusivo, aceita 1 a 10000 e assume 1 quando omitido. A resposta
+contém somente o identificador do turno, o nome da ação e os totais de capacidade,
+inscritos e vagas. Filtros inválidos retornam HTTP 400.
+
+O Spring Boot inicia por padrão em `127.0.0.1` com carga fictícia apenas em
+memória, sem dados pessoais, autenticação, persistência ou operações de escrita.
+Não é um servidor para publicação. Rode `mvn test` para exercitar o endpoint
+por HTTP em uma porta local temporária. A demonstração Java sem Maven continua
+disponível com os comandos acima.

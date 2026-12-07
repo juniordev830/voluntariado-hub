@@ -400,12 +400,33 @@ public final class VolunteerHubTest {
             "Capacidade constante sob concorrencia");
     }
 
+    private static void summarizesCapacityByAction() {
+        VolunteerHub hub = new VolunteerHub();
+        hub.addShift("manha", "Mutirão", 3);
+        hub.addShift("tarde", "Mutirão", 2);
+        hub.addShift("noite", "Oficina", 5);
+        hub.enroll("manha", "vol1");
+        hub.enroll("tarde", "vol1");
+        hub.enroll("noite", "vol2");
+        var first = hub.capacityForAction("  Mutirão  ");
+        check(first.equals(new VolunteerHub.ActionCapacity(2, 5, 2, 3)), "Inscrições por ação");
+        hub.resizeShift("tarde", 4);
+        hub.cancel("manha", "vol1");
+        check(hub.capacityForAction("Mutirão").equals(new VolunteerHub.ActionCapacity(2, 7, 1, 6)),
+            "Resumo atualizado");
+        check(first.available() == 3, "Fotografia deve permanecer estável");
+        check(hub.capacityForAction("Ausente").equals(new VolunteerHub.ActionCapacity(0, 0, 0, 0)),
+            "Ação ausente começa com zeros");
+        fails(IllegalArgumentException.class, () -> hub.capacityForAction(" "));
+    }
+
     public static void main(String[] args) throws InterruptedException {
         swapPreservesCapacityAndUpdatesBothEnrollments();
         invalidSwapKeepsTheOriginalEnrollments();
         identicalConcurrentSwapsApplyExactlyOnce();
         availableShiftLookup();
         capacityAndUniqueness();
+        summarizesCapacityByAction();
         capacityAdjustmentPreservesEnrollments();
         invalidInputs();
         rejectsUnsafeActionNames();

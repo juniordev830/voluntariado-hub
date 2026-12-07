@@ -46,6 +46,34 @@ class VolunteerHttpDemoTest {
         }
     }
 
+    @Test
+    void servesCapacityTotalsForOneActionWithoutChangingTheDemo() throws Exception {
+        try (var app = (ServletWebServerApplicationContext) VolunteerHttpDemo.application()
+                .run("--server.port=0", "--spring.main.banner-mode=off")) {
+            var endpoint = "http://127.0.0.1:" + app.getWebServer().getPort() + "/api/acoes/capacidade";
+            var matching = endpoint + "?acao=%20Doa%C3%A7%C3%A3o%20de%20livros%20";
+            var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+            var mapper = JsonMapper.builder().build();
+
+            var response = send(client, matching, "GET");
+            assertEquals(200, response.statusCode());
+            assertEquals(mapper.readTree("""
+                    {"shifts":2,"capacity":6,"enrolled":0,"available":6}
+                    """), mapper.readTree(response.body()));
+
+            var absent = send(client, endpoint + "?acao=Ausente", "GET");
+            assertEquals(200, absent.statusCode());
+            assertEquals(mapper.readTree("""
+                    {"shifts":0,"capacity":0,"enrolled":0,"available":0}
+                    """), mapper.readTree(absent.body()));
+
+            assertEquals(400, send(client, endpoint, "GET").statusCode());
+            assertEquals(400, send(client, endpoint + "?acao=%20", "GET").statusCode());
+            assertEquals(405, send(client, matching, "POST").statusCode());
+            assertEquals(response.body(), send(client, matching, "GET").body());
+        }
+    }
+
     private static List<String> ids(JsonNode shifts) {
         List<String> ids = new ArrayList<>();
         shifts.forEach(shift -> ids.add(shift.get("id").asString()));

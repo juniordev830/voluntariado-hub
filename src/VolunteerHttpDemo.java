@@ -42,6 +42,15 @@ public class VolunteerHttpDemo {
             this.hub = hub;
         }
 
+        @GetMapping("/api/acoes/capacidade")
+        VolunteerHub.ActionCapacity capacity(@RequestParam(name = "acao") String acao) {
+            try {
+                return hub.capacityForAction(acao);
+            } catch (IllegalArgumentException error) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ação inválida", error);
+            }
+        }
+
         @GetMapping("/api/turnos/disponiveis")
         List<VolunteerHub.ShiftView> available(
                 @RequestParam(name = "acao", required = false) String acao,

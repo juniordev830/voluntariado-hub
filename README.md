@@ -100,12 +100,18 @@ dos turnos fictícios:
 ```sh
 curl 'http://127.0.0.1:8080/api/turnos/disponiveis'
 curl --get 'http://127.0.0.1:8080/api/turnos/disponiveis'   --data-urlencode 'acao=Doação de livros' --data-urlencode 'minimo=3'
+curl --get 'http://127.0.0.1:8080/api/acoes/capacidade' --data-urlencode 'acao=Doação de livros'
 ```
 
 `acao` é opcional e corresponde ao nome exato após remover espaços nas pontas.
 `minimo` é inclusivo, aceita 1 a 10000 e assume 1 quando omitido. A resposta
 contém somente o identificador do turno, o nome da ação e os totais de capacidade,
 inscritos e vagas. Filtros inválidos retornam HTTP 400.
+
+Em `/api/acoes/capacidade`, `acao` é obrigatório. A resposta totaliza todos
+os turnos da ação, inclusive os lotados: `shifts`, `capacity`, `enrolled` e
+`available`. Uma ação desconhecida retorna quatro zeros; nenhuma informação
+sobre participantes é retornada. Veja a [especificação](docs/specs/capacidade-por-acao-http.md).
 
 O Spring Boot inicia por padrão em `127.0.0.1` com carga fictícia apenas em
 memória, sem dados pessoais, autenticação, persistência ou operações de escrita.

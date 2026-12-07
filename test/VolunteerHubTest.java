@@ -335,6 +335,32 @@ public final class VolunteerHubTest {
         check(hub.listShifts().size() == 3, "A consulta nao muda o catalogo");
     }
 
+    private static void findsAvailableShiftsForOneAction() {
+        var hub = new VolunteerHub();
+        hub.addShift("manha", "Mutirão", 2);
+        hub.addShift("oficina", "Oficina", 5);
+        hub.addShift("tarde", "Mutirão", 3);
+        hub.addShift("noite", "Mutirão", 1);
+        hub.enroll("tarde", "pessoa-1");
+
+        var first = hub.listAvailableShifts("  Mutirão  ", 2);
+        check(first.stream().map(VolunteerHub.ShiftView::id).toList().equals(List.of("manha", "tarde")),
+            "Filtra pelo nome exato da ação e pelo limite inclusivo, na ordem de cadastro");
+        fails(UnsupportedOperationException.class, first::clear);
+        check(hub.listAvailableShifts("Outra", 1).isEmpty(), "Ação sem turnos retorna lista vazia");
+        fails(IllegalArgumentException.class, () -> hub.listAvailableShifts("  ", 1));
+        fails(IllegalArgumentException.class, () -> hub.listAvailableShifts(null, 1));
+        fails(IllegalArgumentException.class, () -> hub.listAvailableShifts("Mutirão", 0));
+        fails(IllegalArgumentException.class, () -> hub.listAvailableShifts("Mutirão", 10001));
+
+        hub.enroll("manha", "pessoa-2");
+        check(hub.listAvailableShifts("Mutirão", 2).equals(List.of(hub.getShift("tarde"))),
+            "Consulta seguinte reflete a ocupação atual");
+        check(first.get(0).available() == 2, "Consulta anterior continua imutável");
+        check(hub.listAvailableShifts(2).stream().map(VolunteerHub.ShiftView::id).toList()
+            .equals(List.of("oficina", "tarde")), "Consulta geral continua com todas as ações");
+    }
+
     private static void swapPreservesCapacityAndUpdatesBothEnrollments() {
         var hub = new VolunteerHub();
         hub.addShift("manha", "Recepcao", 1);
@@ -425,6 +451,7 @@ public final class VolunteerHubTest {
         invalidSwapKeepsTheOriginalEnrollments();
         identicalConcurrentSwapsApplyExactlyOnce();
         availableShiftLookup();
+        findsAvailableShiftsForOneAction();
         capacityAndUniqueness();
         summarizesCapacityByAction();
         capacityAdjustmentPreservesEnrollments();

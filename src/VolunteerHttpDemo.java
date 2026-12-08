@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
@@ -48,6 +49,16 @@ public class VolunteerHttpDemo {
                 return hub.capacityForAction(acao);
             } catch (IllegalArgumentException error) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ação inválida", error);
+            }
+        }
+
+        @GetMapping("/api/turnos/por-id/{id}")
+        VolunteerHub.ShiftView byId(@PathVariable("id") String id) {
+            try {
+                return hub.findShift(id).orElseThrow(() ->
+                        new ResponseStatusException(HttpStatus.NOT_FOUND, "Turno não encontrado"));
+            } catch (IllegalArgumentException error) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Identificador inválido", error);
             }
         }
 

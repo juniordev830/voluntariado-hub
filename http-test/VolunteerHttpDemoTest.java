@@ -74,6 +74,39 @@ class VolunteerHttpDemoTest {
         }
     }
 
+    @Test
+    void looksUpKnownShiftByIdEvenWhenItBecomesFull() throws Exception {
+        try (var app = (ServletWebServerApplicationContext) VolunteerHttpDemo.application()
+                .run("--server.port=0", "--spring.main.banner-mode=off")) {
+            var base = "http://127.0.0.1:" + app.getWebServer().getPort() + "/api/turnos";
+            var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+            var mapper = JsonMapper.builder().build();
+            var endpoint = base + "/por-id/livros-tarde";
+
+            var initial = send(client, endpoint, "GET");
+            assertEquals(200, initial.statusCode());
+            assertEquals(mapper.readTree("""
+                    {"id":"livros-tarde","action":"Doação de livros","capacity":2,"enrolled":0,"available":2}
+                    """), mapper.readTree(initial.body()));
+
+            var hub = app.getBean(VolunteerHub.class);
+            hub.enroll("livros-tarde", "fixture-a");
+            hub.enroll("livros-tarde", "fixture-b");
+            var full = send(client, endpoint, "GET");
+            assertEquals(200, full.statusCode());
+            assertEquals(mapper.readTree("""
+                    {"id":"livros-tarde","action":"Doação de livros","capacity":2,"enrolled":2,"available":0}
+                    """), mapper.readTree(full.body()));
+            var available = send(client, base + "/disponiveis", "GET");
+            assertEquals(List.of("livros-manha", "horta"), ids(mapper.readTree(available.body())));
+
+            assertEquals(404, send(client, base + "/por-id/ausente", "GET").statusCode());
+            assertEquals(400, send(client, base + "/por-id/nome%20invalido", "GET").statusCode());
+            assertEquals(405, send(client, endpoint, "POST").statusCode());
+            assertEquals(full.body(), send(client, endpoint, "GET").body());
+        }
+    }
+
     private static List<String> ids(JsonNode shifts) {
         List<String> ids = new ArrayList<>();
         shifts.forEach(shift -> ids.add(shift.get("id").asString()));

@@ -24,6 +24,12 @@ A API Java `capacityForAction(nome)` soma turnos, capacidade, inscrições e
 vagas livres de uma ação pelo nome. Conta inscrições, não pessoas únicas,
 e não reserva vagas. Uma ação sem turnos retorna totais zero.
 
+Para inscrever um grupo no mesmo turno, use
+`hub.enrollGroup("manha", List.of("pessoa-ficticia-1", "pessoa-ficticia-2"))`.
+Se houver ID inválido, repetido, já inscrito ou não houver vaga para todos,
+ninguém do grupo é inscrito. A API aceita de 1 a 10.000 IDs.
+Veja os [critérios](docs/specs/inscricao-em-grupo.md).
+
 ## Como executar
 
 Instale JDK 17+, na raiz:

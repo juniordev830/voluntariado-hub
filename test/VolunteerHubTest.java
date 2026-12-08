@@ -446,6 +446,41 @@ public final class VolunteerHubTest {
         fails(IllegalArgumentException.class, () -> hub.capacityForAction(" "));
     }
 
+    private static void enrollsWholeGroupOnlyWhenAllCanJoin() {
+        VolunteerHub hub = new VolunteerHub();
+        hub.addShift("grupo", "Acao ficticia", 3);
+        hub.enroll("grupo", "anterior");
+        var before = hub.getShift("grupo");
+        fails(IllegalStateException.class, () -> hub.enrollGroup("grupo", List.of("a", "b", "c")));
+        fails(IllegalStateException.class, () -> hub.enrollGroup("grupo", List.of("a", "anterior")));
+        fails(IllegalArgumentException.class, () -> hub.enrollGroup("grupo", List.of("a", "a")));
+        fails(IllegalArgumentException.class, () -> hub.enrollGroup("grupo", List.of("a", "id invalido")));
+        fails(IllegalArgumentException.class, () -> hub.enrollGroup("grupo", List.of()));
+        check(before.equals(hub.getShift("grupo")), "Grupo recusado nao pode alterar turno");
+        check(hub.shiftsForVolunteer("a").isEmpty(), "Grupo recusado nao pode escrever parte da lista");
+        check(hub.shiftsForVolunteer("anterior").equals(List.of(before)), "Inscricao anterior deve ficar");
+        var result = hub.enrollGroup("grupo", List.of("a", "b"));
+        check(result.enrolled() == 3 && result.available() == 0, "Grupo preenche as vagas restantes");
+        check(hub.shiftsForVolunteer("a").equals(List.of(result)), "Primeiro inscrito");
+        check(hub.shiftsForVolunteer("b").equals(List.of(result)), "Segundo inscrito");
+        check(before.enrolled() == 1, "Fotografia anterior nao muda");
+    }
+
+    private static void consumesBoundedInputOutsideTheHubLock() {
+        VolunteerHub hub = new VolunteerHub();
+        hub.addShift("grupo", "Acao ficticia", 10000);
+        AtomicInteger accessed = new AtomicInteger();
+        Iterable<String> longInput = () -> java.util.stream.IntStream.range(0, 20000).mapToObj(i -> {
+            check(!Thread.holdsLock(hub), "Iterable nao deve executar sob lock do hub");
+            accessed.incrementAndGet();
+            return "ficticio-" + i;
+        }).iterator();
+
+        fails(IllegalArgumentException.class, () -> hub.enrollGroup("grupo", longInput));
+        check(accessed.get() <= 10001, "Validacao deve limitar consumo do Iterable");
+        check(hub.getShift("grupo").enrolled() == 0, "Grupo grande nao pode inscrever parcialmente");
+    }
+
     public static void main(String[] args) throws InterruptedException {
         swapPreservesCapacityAndUpdatesBothEnrollments();
         invalidSwapKeepsTheOriginalEnrollments();
@@ -453,6 +488,8 @@ public final class VolunteerHubTest {
         availableShiftLookup();
         findsAvailableShiftsForOneAction();
         capacityAndUniqueness();
+        enrollsWholeGroupOnlyWhenAllCanJoin();
+        consumesBoundedInputOutsideTheHubLock();
         summarizesCapacityByAction();
         capacityAdjustmentPreservesEnrollments();
         invalidInputs();

@@ -14,6 +14,8 @@ import java.util.Set;
  * excesso de inscricoes por chamadas concorrentes no mesmo processo.
  */
 public final class VolunteerHub {
+    private static final int MAX_CAPACITY = 10000;
+
     public record ShiftView(String id, String action, int capacity, int enrolled, int available) {}
     public record ActionCapacity(int shifts, int capacity, int enrolled, int available) {}
 
@@ -53,7 +55,7 @@ public final class VolunteerHub {
     }
 
     private static void validateCapacity(int capacity) {
-        if (capacity < 1 || capacity > 10000) {
+        if (capacity < 1 || capacity > MAX_CAPACITY) {
             throw new IllegalArgumentException("Capacidade deve ser de 1 a 10000");
         }
     }
@@ -100,6 +102,38 @@ public final class VolunteerHub {
         }
         shift.enrolled.add(volunteerId);
         return shift.snapshot();
+    }
+
+    /** Enrolls every member of a group in one shift, or enrolls none. */
+    public ShiftView enrollGroup(String shiftId, Iterable<String> volunteerIds) {
+        token(shiftId, "turno");
+        if (volunteerIds == null) throw new IllegalArgumentException("Grupo obrigatorio");
+
+        // Copy/validate caller-supplied iteration outside the hub lock.
+        Set<String> group = new LinkedHashSet<>();
+        for (String id : volunteerIds) {
+            if (group.size() == MAX_CAPACITY) {
+                throw new IllegalArgumentException("Grupo deve ter de 1 a 10000 voluntarios");
+            }
+            if (!group.add(token(id, "voluntario"))) {
+                throw new IllegalArgumentException("Voluntario duplicado no grupo");
+            }
+        }
+        if (group.isEmpty()) throw new IllegalArgumentException("Grupo obrigatorio");
+
+        synchronized (this) {
+            Shift shift = requireShift(shiftId);
+            for (String id : group) {
+                if (shift.enrolled.contains(id)) {
+                    throw new IllegalStateException("Voluntario ja inscrito no turno");
+                }
+            }
+            if (group.size() > shift.capacity - shift.enrolled.size()) {
+                throw new IllegalStateException("Turno sem vagas para o grupo");
+            }
+            shift.enrolled.addAll(group);
+            return shift.snapshot();
+        }
     }
 
     public synchronized ShiftView cancel(String shiftId, String volunteerId) {

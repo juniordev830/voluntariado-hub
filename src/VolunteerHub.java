@@ -3,6 +3,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -231,6 +232,12 @@ public final class VolunteerHub {
             }
         }
         return List.copyOf(result);
+    }
+
+    /** Reads an existing shift without requiring a vacant place or changing enrollment. */
+    public synchronized Optional<ShiftView> findShift(String shiftId) {
+        Shift shift = shifts.get(token(shiftId, "turno"));
+        return shift == null ? Optional.empty() : Optional.of(shift.snapshot());
     }
 
     public synchronized ShiftView getShift(String shiftId) {

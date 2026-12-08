@@ -113,6 +113,11 @@ os turnos da ação, inclusive os lotados: `shifts`, `capacity`, `enrolled` e
 `available`. Uma ação desconhecida retorna quatro zeros; nenhuma informação
 sobre participantes é retornada. Veja a [especificação](docs/specs/capacidade-por-acao-http.md).
 
+Use `GET /api/turnos/por-id/{id}` para consultar um turno que já conhece,
+mesmo que tenha ficado lotado. A resposta inclui só o resumo e as contagens;
+um identificador inválido retorna 400 e um turno não encontrado retorna 404.
+A consulta não reserva vaga. Veja a [especificação](docs/specs/consulta-turno-id-http.md).
+
 O Spring Boot inicia por padrão em `127.0.0.1` com carga fictícia apenas em
 memória, sem dados pessoais, autenticação, persistência ou operações de escrita.
 Não é um servidor para publicação. Rode `mvn test` para exercitar o endpoint

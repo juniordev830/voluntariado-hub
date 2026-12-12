@@ -481,6 +481,25 @@ public final class VolunteerHubTest {
         check(hub.getShift("grupo").enrolled() == 0, "Grupo grande nao pode inscrever parcialmente");
     }
 
+    private static void trimsPastedUnicodeSpacesInActionQueries() {
+        VolunteerHub hub = new VolunteerHub();
+        var morning = hub.addShift("manha", "\u00a0Mutirão fictício\u202f", 2);
+        hub.addShift("tarde", "Mutirão fictício", 1);
+        hub.addShift("outro", "Mutirão\u00a0fictício", 3);
+
+        check(morning.action().equals("Mutirão fictício"), "Espaços externos não fazem parte do nome");
+        check(hub.listAvailableShifts("\u202fMutirão fictício\u00a0", 2).equals(List.of(morning)),
+            "Busca por ação deve ignorar espaços externos colados");
+        check(hub.capacityForAction("\u2007Mutirão fictício\u202f")
+                .equals(new VolunteerHub.ActionCapacity(2, 3, 0, 3)),
+            "Resumo deve reunir os turnos da mesma ação");
+        check(hub.capacityForAction("Mutirão\u00a0fictício")
+                .equals(new VolunteerHub.ActionCapacity(1, 3, 0, 3)),
+            "Espaços internos ainda distinguem nomes");
+        fails(IllegalArgumentException.class, () -> hub.addShift("vazio", "\u00a0\u202f", 1));
+        fails(IllegalArgumentException.class, () -> hub.capacityForAction("\u2007"));
+    }
+
     public static void main(String[] args) throws InterruptedException {
         swapPreservesCapacityAndUpdatesBothEnrollments();
         invalidSwapKeepsTheOriginalEnrollments();
@@ -491,6 +510,7 @@ public final class VolunteerHubTest {
         enrollsWholeGroupOnlyWhenAllCanJoin();
         consumesBoundedInputOutsideTheHubLock();
         summarizesCapacityByAction();
+        trimsPastedUnicodeSpacesInActionQueries();
         capacityAdjustmentPreservesEnrollments();
         invalidInputs();
         rejectsUnsafeActionNames();

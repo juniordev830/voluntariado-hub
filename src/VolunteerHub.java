@@ -46,12 +46,21 @@ public final class VolunteerHub {
     }
 
     private static String description(String value) {
-        if (value == null || value.isBlank() || value.length() > 140 ||
+        if (value == null || value.length() > 140 ||
             value.codePoints().anyMatch(cp -> Character.isISOControl(cp) ||
                 (cp >= 0x202A && cp <= 0x202E) || (cp >= 0x2066 && cp <= 0x2069))) {
             throw new IllegalArgumentException("Nome da acao invalido");
         }
-        return value.strip();
+        int first = 0;
+        int last = value.length();
+        while (first < last && isActionEdgeSpace(value.charAt(first))) first++;
+        while (last > first && isActionEdgeSpace(value.charAt(last - 1))) last--;
+        if (first == last) throw new IllegalArgumentException("Nome da acao invalido");
+        return value.substring(first, last);
+    }
+
+    private static boolean isActionEdgeSpace(char ch) {
+        return Character.isWhitespace(ch) || Character.isSpaceChar(ch);
     }
 
     private static void validateCapacity(int capacity) {

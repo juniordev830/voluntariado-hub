@@ -34,6 +34,10 @@ class VolunteerHttpDemoTest {
             var matching = json.readTree(filtered.body());
             assertEquals(List.of("livros-manha"), ids(matching));
             assertEquals(4, matching.get(0).get("available").asInt());
+            var pasted = send(client,
+                base + "?acao=%C2%A0Doa%C3%A7%C3%A3o%20de%20livros%E2%80%AF&minimo=3", "GET");
+            assertEquals(200, pasted.statusCode());
+            assertEquals(matching, json.readTree(pasted.body()));
 
             var empty = send(client, base + "?minimo=7", "GET");
             assertEquals(200, empty.statusCode());
@@ -61,6 +65,11 @@ class VolunteerHttpDemoTest {
                     {"shifts":2,"capacity":6,"enrolled":0,"available":6}
                     """), mapper.readTree(response.body()));
 
+            var pasted = send(client,
+                endpoint + "?acao=%E2%80%87Doa%C3%A7%C3%A3o%20de%20livros%C2%A0", "GET");
+            assertEquals(200, pasted.statusCode());
+            assertEquals(mapper.readTree(response.body()), mapper.readTree(pasted.body()));
+
             var absent = send(client, endpoint + "?acao=Ausente", "GET");
             assertEquals(200, absent.statusCode());
             assertEquals(mapper.readTree("""
@@ -69,6 +78,7 @@ class VolunteerHttpDemoTest {
 
             assertEquals(400, send(client, endpoint, "GET").statusCode());
             assertEquals(400, send(client, endpoint + "?acao=%20", "GET").statusCode());
+            assertEquals(400, send(client, endpoint + "?acao=%C2%A0%E2%80%AF", "GET").statusCode());
             assertEquals(405, send(client, matching, "POST").statusCode());
             assertEquals(response.body(), send(client, matching, "GET").body());
         }

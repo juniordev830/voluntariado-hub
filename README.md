@@ -109,7 +109,9 @@ curl --get 'http://127.0.0.1:8080/api/turnos/disponiveis'   --data-urlencode 'ac
 curl --get 'http://127.0.0.1:8080/api/acoes/capacidade' --data-urlencode 'acao=Doação de livros'
 ```
 
-`acao` é opcional e corresponde ao nome exato após remover espaços nas pontas.
+`acao` é opcional e corresponde ao nome exato após remover espaços nas pontas, inclusive
+espaços inseparáveis copiados de textos. A escrita e os espaços internos
+continuam fazendo parte do nome.
 `minimo` é inclusivo, aceita 1 a 10000 e assume 1 quando omitido. A resposta
 contém somente o identificador do turno, o nome da ação e os totais de capacidade,
 inscritos e vagas. Filtros inválidos retornam HTTP 400.

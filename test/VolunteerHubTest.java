@@ -500,6 +500,28 @@ public final class VolunteerHubTest {
         fails(IllegalArgumentException.class, () -> hub.capacityForAction("\u2007"));
     }
 
+    private static void summarizesAllActionsInRegistrationOrder() {
+        VolunteerHub hub = new VolunteerHub();
+        check(hub.capacityByAction().isEmpty(), "Catálogo vazio não possui ações");
+        hub.addShift("a1", "Ação fictícia B", 1);
+        hub.addShift("b1", "Ação fictícia A", 3);
+        hub.addShift("a2", "Ação fictícia B", 2);
+        hub.enroll("a1", "voluntario-ficticio");
+        hub.enroll("a2", "voluntario-ficticio");
+
+        var summary = hub.capacityByAction();
+        check(new ArrayList<>(summary.keySet()).equals(List.of("Ação fictícia B", "Ação fictícia A")),
+            "Ordem deve seguir a primeira ocorrência de cada ação");
+        check(summary.get("Ação fictícia B").equals(new VolunteerHub.ActionCapacity(2, 3, 2, 1)),
+            "Soma deve incluir turnos lotados e contar inscrições, não pessoas");
+        check(summary.get("Ação fictícia A").equals(hub.capacityForAction("Ação fictícia A")),
+            "Consulta agregada deve corresponder à consulta individual");
+        fails(UnsupportedOperationException.class, summary::clear);
+        hub.cancel("a2", "voluntario-ficticio");
+        check(summary.get("Ação fictícia B").enrolled() == 2, "Fotografia anterior não muda");
+        check(hub.capacityByAction().get("Ação fictícia B").enrolled() == 1, "Nova consulta vê cancelamento");
+    }
+
     public static void main(String[] args) throws InterruptedException {
         swapPreservesCapacityAndUpdatesBothEnrollments();
         invalidSwapKeepsTheOriginalEnrollments();
@@ -510,6 +532,7 @@ public final class VolunteerHubTest {
         enrollsWholeGroupOnlyWhenAllCanJoin();
         consumesBoundedInputOutsideTheHubLock();
         summarizesCapacityByAction();
+        summarizesAllActionsInRegistrationOrder();
         trimsPastedUnicodeSpacesInActionQueries();
         capacityAdjustmentPreservesEnrollments();
         invalidInputs();

@@ -23,6 +23,10 @@ Primeiro MVP **Java 17** de cadastro de turnos e inscrições de voluntários fi
 A API Java `capacityForAction(nome)` soma turnos, capacidade, inscrições e
 vagas livres de uma ação pelo nome. Conta inscrições, não pessoas únicas,
 e não reserva vagas. Uma ação sem turnos retorna totais zero.
+Para planejar todas as ações de uma vez, `hub.capacityByAction()` retorna um
+mapa imutável do nome da ação para seus totais, na ordem em que o primeiro
+turno de cada ação foi cadastrado. A consulta inclui turnos lotados e não
+muda se inscrições forem alteradas depois.
 
 Para inscrever um grupo no mesmo turno, use
 `hub.enrollGroup("manha", List.of("pessoa-ficticia-1", "pessoa-ficticia-2"))`.

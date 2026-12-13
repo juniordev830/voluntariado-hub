@@ -522,6 +522,25 @@ public final class VolunteerHubTest {
         check(hub.capacityByAction().get("Ação fictícia B").enrolled() == 1, "Nova consulta vê cancelamento");
     }
 
+    private static void cancelsWholeGroupOnlyWhenAllAreEnrolled() {
+        VolunteerHub hub = new VolunteerHub();
+        hub.addShift("manha", "Acao ficticia", 3);
+        hub.addShift("tarde", "Outra acao", 2);
+        hub.enrollGroup("manha", List.of("p1", "p2", "p3"));
+        hub.enroll("tarde", "p2");
+        fails(IllegalStateException.class, () -> hub.cancelGroup("manha", List.of("p1", "ausente")));
+        fails(IllegalArgumentException.class, () -> hub.cancelGroup("manha", List.of("p1", "p1")));
+        fails(IllegalArgumentException.class, () -> hub.cancelGroup("manha", List.of()));
+        fails(IllegalArgumentException.class, () -> hub.cancelGroup("manha", List.of("p1", "nome invalido")));
+        check(hub.getShift("manha").enrolled() == 3, "Grupo invalido nao libera vaga parcialmente");
+        var removed = hub.cancelGroup("manha", List.of("p1", "p2"));
+        check(removed.enrolled() == 1 && removed.available() == 2, "Vagas liberadas de uma vez");
+        check(hub.shiftsForVolunteer("p1").isEmpty(), "Primeira inscricao cancelada");
+        check(hub.shiftsForVolunteer("p2").equals(List.of(hub.getShift("tarde"))),
+            "Inscricao do outro turno nao muda");
+        check(hub.shiftsForVolunteer("p3").equals(List.of(removed)), "Demais inscricoes preservadas");
+    }
+
     public static void main(String[] args) throws InterruptedException {
         swapPreservesCapacityAndUpdatesBothEnrollments();
         invalidSwapKeepsTheOriginalEnrollments();
@@ -530,6 +549,7 @@ public final class VolunteerHubTest {
         findsAvailableShiftsForOneAction();
         capacityAndUniqueness();
         enrollsWholeGroupOnlyWhenAllCanJoin();
+        cancelsWholeGroupOnlyWhenAllAreEnrolled();
         consumesBoundedInputOutsideTheHubLock();
         summarizesCapacityByAction();
         summarizesAllActionsInRegistrationOrder();

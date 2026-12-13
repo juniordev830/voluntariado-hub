@@ -1,4 +1,5 @@
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -15,6 +16,7 @@ import java.util.Set;
  */
 public final class VolunteerHub {
     private static final int MAX_CAPACITY = 10000;
+    private static final ActionCapacity EMPTY_CAPACITY = new ActionCapacity(0, 0, 0, 0);
 
     public record ShiftView(String id, String action, int capacity, int enrolled, int available) {}
     public record ActionCapacity(int shifts, int capacity, int enrolled, int available) {}
@@ -335,6 +337,19 @@ public final class VolunteerHub {
             enrolled += shift.enrolled.size();
         }
         return new ActionCapacity(matching, capacity, enrolled, capacity - enrolled);
+    }
+
+    /** Summarizes every action in first-registration order without reserving places. */
+    public synchronized Map<String, ActionCapacity> capacityByAction() {
+        Map<String, ActionCapacity> result = new LinkedHashMap<>();
+        for (Shift shift : shifts.values()) {
+            ActionCapacity current = result.getOrDefault(shift.action, EMPTY_CAPACITY);
+            int enrolled = shift.enrolled.size();
+            result.put(shift.action, new ActionCapacity(current.shifts() + 1,
+                current.capacity() + shift.capacity, current.enrolled() + enrolled,
+                current.available() + shift.capacity - enrolled));
+        }
+        return Collections.unmodifiableMap(result);
     }
 
     public static void main(String[] args) {

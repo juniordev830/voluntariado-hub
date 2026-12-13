@@ -34,6 +34,12 @@ Se houver ID inválido, repetido, já inscrito ou não houver vaga para todos,
 ninguém do grupo é inscrito. A API aceita de 1 a 10.000 IDs.
 Veja os [critérios](docs/specs/inscricao-em-grupo.md).
 
+Para cancelar inscrições de um grupo no mesmo turno, use
+`hub.cancelGroup("manha", List.of("pessoa-ficticia-1", "pessoa-ficticia-2"))`.
+O cancelamento exige de 1 a 10.000 identificadores distintos, todos com
+inscrição ativa naquele turno; caso contrário, nenhuma vaga é liberada.
+Inscrições dos mesmos voluntários em outros turnos não são alteradas.
+
 ## Como executar
 
 Instale JDK 17+, na raiz:

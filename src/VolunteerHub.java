@@ -118,6 +118,24 @@ public final class VolunteerHub {
     /** Enrolls every member of a group in one shift, or enrolls none. */
     public ShiftView enrollGroup(String shiftId, Iterable<String> volunteerIds) {
         token(shiftId, "turno");
+        Set<String> group = validatedGroup(volunteerIds);
+
+        synchronized (this) {
+            Shift shift = requireShift(shiftId);
+            for (String id : group) {
+                if (shift.enrolled.contains(id)) {
+                    throw new IllegalStateException("Voluntario ja inscrito no turno");
+                }
+            }
+            if (group.size() > shift.capacity - shift.enrolled.size()) {
+                throw new IllegalStateException("Turno sem vagas para o grupo");
+            }
+            shift.enrolled.addAll(group);
+            return shift.snapshot();
+        }
+    }
+
+    private static Set<String> validatedGroup(Iterable<String> volunteerIds) {
         if (volunteerIds == null) throw new IllegalArgumentException("Grupo obrigatorio");
 
         // Copy/validate caller-supplied iteration outside the hub lock.
@@ -132,17 +150,19 @@ public final class VolunteerHub {
         }
         if (group.isEmpty()) throw new IllegalArgumentException("Grupo obrigatorio");
 
+        return group;
+    }
+
+    /** Cancels every listed active enrollment in this shift, or cancels none. */
+    public ShiftView cancelGroup(String shiftId, Iterable<String> volunteerIds) {
+        token(shiftId, "turno");
+        Set<String> group = validatedGroup(volunteerIds);
         synchronized (this) {
             Shift shift = requireShift(shiftId);
-            for (String id : group) {
-                if (shift.enrolled.contains(id)) {
-                    throw new IllegalStateException("Voluntario ja inscrito no turno");
-                }
+            if (!shift.enrolled.containsAll(group)) {
+                throw new IllegalStateException("Inscricao ativa nao encontrada");
             }
-            if (group.size() > shift.capacity - shift.enrolled.size()) {
-                throw new IllegalStateException("Turno sem vagas para o grupo");
-            }
-            shift.enrolled.addAll(group);
+            shift.enrolled.removeAll(group);
             return shift.snapshot();
         }
     }

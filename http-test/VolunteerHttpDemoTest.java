@@ -131,6 +131,15 @@ class VolunteerHttpDemoTest {
                       {"action":"Horta comunitária","shifts":1,"capacity":6,"enrolled":0,"available":6}
                     ]
                     """), mapper.readTree(first.body()));
+            assertEquals(first.body(), send(client, endpoint + "?minimo=0", "GET").body());
+            var available = send(client, endpoint + "?minimo=6", "GET");
+            assertEquals(200, available.statusCode());
+            assertEquals(1, mapper.readTree(available.body()).size());
+            assertEquals(mapper.readTree(first.body()).get(1), mapper.readTree(available.body()).get(0));
+            assertEquals(0, mapper.readTree(send(client, endpoint + "?minimo=7", "GET").body()).size());
+            for (var invalid : List.of("", "-1", "texto", "2147483648")) {
+                assertEquals(400, send(client, endpoint + "?minimo=" + invalid, "GET").statusCode());
+            }
             assertEquals(405, send(client, endpoint, "POST").statusCode());
             assertEquals(first.body(), send(client, endpoint, "GET").body());
 

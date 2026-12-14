@@ -55,12 +55,24 @@ public class VolunteerHttpDemo {
         record ActionSummary(String action, int shifts, int capacity, int enrolled, int available) {}
 
         @GetMapping("/api/acoes/resumo")
-        List<ActionSummary> actionSummary() {
-            return hub.capacityByAction().entrySet().stream().map(entry -> {
-                var totals = entry.getValue();
-                return new ActionSummary(entry.getKey(), totals.shifts(), totals.capacity(),
-                        totals.enrolled(), totals.available());
-            }).toList();
+        List<ActionSummary> actionSummary(@RequestParam(name = "minimo", required = false) String minimo) {
+            int minimum = 0;
+            if (minimo != null) {
+                try {
+                    if (!minimo.matches("[0-9]{1,10}")) throw new NumberFormatException();
+                    minimum = Integer.parseInt(minimo);
+                } catch (NumberFormatException error) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe um mínimo de vagas inteiro e não negativo.");
+                }
+            }
+            int requiredPlaces = minimum;
+            return hub.capacityByAction().entrySet().stream()
+                    .filter(entry -> entry.getValue().available() >= requiredPlaces)
+                    .map(entry -> {
+                        var totals = entry.getValue();
+                        return new ActionSummary(entry.getKey(), totals.shifts(), totals.capacity(),
+                                totals.enrolled(), totals.available());
+                    }).toList();
         }
 
         @GetMapping("/api/turnos/por-id/{id}")

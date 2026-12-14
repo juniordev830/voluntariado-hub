@@ -135,7 +135,9 @@ sobre participantes é retornada. Veja a [especificação](docs/specs/capacidade
 turno foi cadastrado. Cada item traz `action`, `shifts`, `capacity`,
 `enrolled` e `available`, inclusive quando não há vagas. A contagem considera
 inscrições, não pessoas distintas, e não inclui identificadores de participantes
-ou de turnos. A consulta não altera inscrições.
+ou de turnos. Use `/api/acoes/resumo?minimo=3` para ver ações com pelo menos
+três vagas somadas entre seus turnos. O filtro mantém a ordem de cadastro;
+omitir o mínimo ou informar zero inclui ações lotadas. A consulta não altera inscrições.
 
 Use `GET /api/turnos/por-id/{id}` para consultar um turno que já conhece,
 mesmo que tenha ficado lotado. A resposta inclui só o resumo e as contagens;

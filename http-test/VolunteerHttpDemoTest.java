@@ -85,6 +85,42 @@ class VolunteerHttpDemoTest {
     }
 
     @Test
+    void summarizesEveryActionInRegistrationOrderWithoutParticipantDetails() throws Exception {
+        try (var app = (ServletWebServerApplicationContext) VolunteerHttpDemo.application()
+                .run("--server.port=0", "--spring.main.banner-mode=off")) {
+            var base = "http://127.0.0.1:" + app.getWebServer().getPort();
+            var endpoint = base + "/api/acoes/resumo";
+            var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+            var mapper = JsonMapper.builder().build();
+            var hub = app.getBean(VolunteerHub.class);
+
+            // One action is completely full; the other remains open.
+            hub.enrollGroup("livros-manha", List.of("fixture-a", "fixture-b", "fixture-c", "fixture-d"));
+            hub.enrollGroup("livros-tarde", List.of("fixture-e", "fixture-f"));
+            var first = send(client, endpoint, "GET");
+            assertEquals(200, first.statusCode());
+            assertEquals(mapper.readTree("""
+                    [
+                      {"action":"Doação de livros","shifts":2,"capacity":6,"enrolled":6,"available":0},
+                      {"action":"Horta comunitária","shifts":1,"capacity":6,"enrolled":0,"available":6}
+                    ]
+                    """), mapper.readTree(first.body()));
+            assertEquals(405, send(client, endpoint, "POST").statusCode());
+            assertEquals(first.body(), send(client, endpoint, "GET").body());
+
+            hub.cancel("livros-manha", "fixture-a");
+            var next = send(client, endpoint, "GET");
+            assertEquals(200, next.statusCode());
+            assertEquals(mapper.readTree("""
+                    [
+                      {"action":"Doação de livros","shifts":2,"capacity":6,"enrolled":5,"available":1},
+                      {"action":"Horta comunitária","shifts":1,"capacity":6,"enrolled":0,"available":6}
+                    ]
+                    """), mapper.readTree(next.body()));
+        }
+    }
+
+    @Test
     void looksUpKnownShiftByIdEvenWhenItBecomesFull() throws Exception {
         try (var app = (ServletWebServerApplicationContext) VolunteerHttpDemo.application()
                 .run("--server.port=0", "--spring.main.banner-mode=off")) {

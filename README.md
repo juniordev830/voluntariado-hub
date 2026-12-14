@@ -117,6 +117,7 @@ dos turnos fictícios:
 curl 'http://127.0.0.1:8080/api/turnos/disponiveis'
 curl --get 'http://127.0.0.1:8080/api/turnos/disponiveis'   --data-urlencode 'acao=Doação de livros' --data-urlencode 'minimo=3'
 curl --get 'http://127.0.0.1:8080/api/acoes/capacidade' --data-urlencode 'acao=Doação de livros'
+curl 'http://127.0.0.1:8080/api/acoes/resumo'
 ```
 
 `acao` é opcional e corresponde ao nome exato após remover espaços nas pontas, inclusive
@@ -130,6 +131,12 @@ Em `/api/acoes/capacidade`, `acao` é obrigatório. A resposta totaliza todos
 os turnos da ação, inclusive os lotados: `shifts`, `capacity`, `enrolled` e
 `available`. Uma ação desconhecida retorna quatro zeros; nenhuma informação
 sobre participantes é retornada. Veja a [especificação](docs/specs/capacidade-por-acao-http.md).
+
+`GET /api/acoes/resumo` reúne todas as ações na ordem em que seu primeiro
+turno foi cadastrado. Cada item traz `action`, `shifts`, `capacity`,
+`enrolled` e `available`, inclusive quando não há vagas. A contagem considera
+inscrições, não pessoas distintas, e não inclui identificadores de participantes
+ou de turnos. A consulta não altera inscrições.
 
 Use `GET /api/turnos/por-id/{id}` para consultar um turno que já conhece,
 mesmo que tenha ficado lotado. A resposta inclui só o resumo e as contagens;

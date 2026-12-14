@@ -52,6 +52,17 @@ public class VolunteerHttpDemo {
             }
         }
 
+        record ActionSummary(String action, int shifts, int capacity, int enrolled, int available) {}
+
+        @GetMapping("/api/acoes/resumo")
+        List<ActionSummary> actionSummary() {
+            return hub.capacityByAction().entrySet().stream().map(entry -> {
+                var totals = entry.getValue();
+                return new ActionSummary(entry.getKey(), totals.shifts(), totals.capacity(),
+                        totals.enrolled(), totals.available());
+            }).toList();
+        }
+
         @GetMapping("/api/turnos/por-id/{id}")
         VolunteerHub.ShiftView byId(@PathVariable("id") String id) {
             try {

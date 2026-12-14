@@ -541,6 +541,25 @@ public final class VolunteerHubTest {
         check(hub.shiftsForVolunteer("p3").equals(List.of(removed)), "Demais inscricoes preservadas");
     }
 
+    private static void groupsCanonicallyEquivalentActionNames() {
+        VolunteerHub hub = new VolunteerHub();
+        String original = "Doac\u0327a\u0303o de livros";
+        hub.addShift("manha", original, 1);
+        hub.addShift("tarde", "Doação de livros", 2);
+        hub.addShift("outro", "Doacao de livros", 4);
+        hub.enroll("manha", "ficticio");
+        var expected = new VolunteerHub.ActionCapacity(2, 3, 1, 2);
+        check(hub.capacityForAction(" Doação de livros ").equals(expected),
+            "Formas Unicode equivalentes pertencem a mesma acao");
+        check(hub.capacityForAction(original).equals(expected), "Consulta decomposta tambem agrega");
+        check(hub.listAvailableShifts(original, 1).equals(List.of(hub.getShift("tarde"))),
+            "Consulta preserva disponibilidade e reconhece acao equivalente");
+        check(new ArrayList<>(hub.capacityByAction().keySet()).equals(List.of(original, "Doacao de livros")),
+            "Resumo conserva grafia original, ordem e distincao por acentos");
+        check(hub.capacityByAction().get(original).equals(expected), "Resumo agrupa os totais");
+        check(hub.getShift("manha").action().equals(original), "Turno preserva grafia individual");
+    }
+
     public static void main(String[] args) throws InterruptedException {
         swapPreservesCapacityAndUpdatesBothEnrollments();
         invalidSwapKeepsTheOriginalEnrollments();
@@ -554,6 +573,7 @@ public final class VolunteerHubTest {
         summarizesCapacityByAction();
         summarizesAllActionsInRegistrationOrder();
         trimsPastedUnicodeSpacesInActionQueries();
+        groupsCanonicallyEquivalentActionNames();
         capacityAdjustmentPreservesEnrollments();
         invalidInputs();
         rejectsUnsafeActionNames();

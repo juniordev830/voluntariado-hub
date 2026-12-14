@@ -85,6 +85,32 @@ class VolunteerHttpDemoTest {
     }
 
     @Test
+    void summarizesCanonicallyEquivalentActionNamesWithOriginalLabel() throws Exception {
+        try (var app = (ServletWebServerApplicationContext) VolunteerHttpDemo.application()
+                .run("--server.port=0", "--spring.main.banner-mode=off")) {
+            var hub = app.getBean(VolunteerHub.class);
+            hub.addShift("livros-extra", "Doac\u0327a\u0303o de livros", 3);
+            var base = "http://127.0.0.1:" + app.getWebServer().getPort();
+            var client = HttpClient.newHttpClient();
+            var mapper = JsonMapper.builder().build();
+
+            var response = send(client, base + "/api/acoes/resumo", "GET");
+            assertEquals(200, response.statusCode());
+            var summary = mapper.readTree(response.body());
+            assertEquals(2, summary.size());
+            assertEquals(mapper.readTree("""
+                    {"action":"Doação de livros","shifts":3,"capacity":9,"enrolled":0,"available":9}
+                    """), summary.get(0));
+            var lookup = send(client,
+                base + "/api/acoes/capacidade?acao=Doac%CC%A7a%CC%83o%20de%20livros", "GET");
+            assertEquals(200, lookup.statusCode());
+            assertEquals(mapper.readTree("""
+                    {"shifts":3,"capacity":9,"enrolled":0,"available":9}
+                    """), mapper.readTree(lookup.body()));
+        }
+    }
+
+    @Test
     void summarizesEveryActionInRegistrationOrderWithoutParticipantDetails() throws Exception {
         try (var app = (ServletWebServerApplicationContext) VolunteerHttpDemo.application()
                 .run("--server.port=0", "--spring.main.banner-mode=off")) {

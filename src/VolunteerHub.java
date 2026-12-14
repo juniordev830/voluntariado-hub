@@ -1,3 +1,4 @@
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -24,12 +25,14 @@ public final class VolunteerHub {
     private static final class Shift {
         final String id;
         final String action;
+        final String actionKey;
         int capacity;
         final Set<String> enrolled = new LinkedHashSet<>();
 
         Shift(String id, String action, int capacity) {
             this.id = id;
             this.action = action;
+            this.actionKey = actionKey(action);
             this.capacity = capacity;
         }
 
@@ -59,6 +62,10 @@ public final class VolunteerHub {
         while (last > first && isActionEdgeSpace(value.charAt(last - 1))) last--;
         if (first == last) throw new IllegalArgumentException("Nome da acao invalido");
         return value.substring(first, last);
+    }
+
+    private static String actionKey(String name) {
+        return Normalizer.normalize(name, Normalizer.Form.NFC);
     }
 
     private static boolean isActionEdgeSpace(char ch) {
@@ -325,10 +332,10 @@ public final class VolunteerHub {
 
     /**
      * Same availability snapshot, limited to the exact action name (after
-     * trimming), just like capacityForAction.
+     * trimming and Unicode canonical normalization), just like capacityForAction.
      */
     public synchronized List<ShiftView> listAvailableShifts(String action, int minimumPlaces) {
-        return availableShifts(description(action), minimumPlaces);
+        return availableShifts(actionKey(description(action)), minimumPlaces);
     }
 
     private List<ShiftView> availableShifts(String action, int minimumPlaces) {
@@ -337,7 +344,7 @@ public final class VolunteerHub {
         }
         List<ShiftView> result = new ArrayList<>();
         for (Shift shift : shifts.values()) {
-            if (action != null && !shift.action.equals(action)) continue;
+            if (action != null && !shift.actionKey.equals(action)) continue;
             ShiftView view = shift.snapshot();
             if (view.available() >= minimumPlaces) {
                 result.add(view);
@@ -348,10 +355,10 @@ public final class VolunteerHub {
 
     /** Returns a point-in-time count of registrations, not distinct volunteers. */
     public synchronized ActionCapacity capacityForAction(String action) {
-        String requested = description(action);
+        String requested = actionKey(description(action));
         int matching = 0, capacity = 0, enrolled = 0;
         for (Shift shift : shifts.values()) {
-            if (!shift.action.equals(requested)) continue;
+            if (!shift.actionKey.equals(requested)) continue;
             matching++;
             capacity += shift.capacity;
             enrolled += shift.enrolled.size();
@@ -362,10 +369,12 @@ public final class VolunteerHub {
     /** Summarizes every action in first-registration order without reserving places. */
     public synchronized Map<String, ActionCapacity> capacityByAction() {
         Map<String, ActionCapacity> result = new LinkedHashMap<>();
+        Map<String, String> labels = new LinkedHashMap<>();
         for (Shift shift : shifts.values()) {
-            ActionCapacity current = result.getOrDefault(shift.action, EMPTY_CAPACITY);
+            String label = labels.computeIfAbsent(shift.actionKey, key -> shift.action);
+            ActionCapacity current = result.getOrDefault(label, EMPTY_CAPACITY);
             int enrolled = shift.enrolled.size();
-            result.put(shift.action, new ActionCapacity(current.shifts() + 1,
+            result.put(label, new ActionCapacity(current.shifts() + 1,
                 current.capacity() + shift.capacity, current.enrolled() + enrolled,
                 current.available() + shift.capacity - enrolled));
         }

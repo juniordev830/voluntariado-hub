@@ -213,6 +213,34 @@ public final class VolunteerHub {
         return destination.snapshot();
     }
 
+    /** Transfers all active group enrollments, or leaves both shifts unchanged. */
+    public ShiftView transferGroup(String sourceId, String destinationId, Iterable<String> volunteerIds) {
+        token(sourceId, "origem");
+        token(destinationId, "destino");
+        Set<String> group = validatedGroup(volunteerIds);
+        synchronized (this) {
+            Shift source = requireShift(sourceId);
+            Shift destination = requireShift(destinationId);
+            if (source == destination) {
+                throw new IllegalArgumentException("Turnos de origem e destino devem ser diferentes");
+            }
+            if (!source.enrolled.containsAll(group)) {
+                throw new IllegalStateException("Voluntario nao inscrito na origem");
+            }
+            for (String id : group) {
+                if (destination.enrolled.contains(id)) {
+                    throw new IllegalStateException("Voluntario ja inscrito no destino");
+                }
+            }
+            if (group.size() > destination.capacity - destination.enrolled.size()) {
+                throw new IllegalStateException("Turno de destino sem vagas para o grupo");
+            }
+            source.enrolled.removeAll(group);
+            destination.enrolled.addAll(group);
+            return destination.snapshot();
+        }
+    }
+
     /**
      * Exchange two active enrollments in one operation, even if both shifts
      * are full. Returns immutable snapshots in input shift order.

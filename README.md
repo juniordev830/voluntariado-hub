@@ -150,3 +150,9 @@ memória, sem dados pessoais, autenticação, persistência ou operações de es
 Não é um servidor para publicação. Rode `mvn test` para exercitar o endpoint
 por HTTP em uma porta local temporária. A demonstração Java sem Maven continua
 disponível com os comandos acima.
+
+
+No domínio Java, `transferGroup(origem, destino, ids)` move todas as
+inscrições ativas do grupo e retorna um retrato do turno de destino.
+Se faltar vaga, alguém não estiver na origem ou já estiver no destino,
+nenhuma inscrição é alterada. A operação não cria um endpoint HTTP.

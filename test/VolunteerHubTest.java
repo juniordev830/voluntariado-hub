@@ -560,6 +560,19 @@ public final class VolunteerHubTest {
         check(hub.getShift("manha").action().equals(original), "Turno preserva grafia individual");
     }
 
+    private static void invalidUnicodeDoesNotCreateShift() {
+        var hub = new VolunteerHub();
+        for (char unit : new char[] {0xD800, 0xDFFF}) {
+            String invalid = "Mutirão fictício " + unit;
+            fails(IllegalArgumentException.class, () -> hub.addShift("manha", invalid, 5));
+            check(hub.listShifts().isEmpty(), "Acao invalida alterou o cadastro");
+        }
+        String valid = "Mutirão fictício 😃 �";
+        hub.addShift("manha", valid, 5);
+        check(hub.getShift("manha").action().equals(valid), "Unicode valido preservado");
+        check(hub.capacityForAction(valid).available() == 5, "Consulta preserva as vagas");
+    }
+
     public static void main(String[] args) throws InterruptedException {
         swapPreservesCapacityAndUpdatesBothEnrollments();
         invalidSwapKeepsTheOriginalEnrollments();
@@ -577,6 +590,7 @@ public final class VolunteerHubTest {
         capacityAdjustmentPreservesEnrollments();
         invalidInputs();
         rejectsUnsafeActionNames();
+        invalidUnicodeDoesNotCreateShift();
         respectsShiftCountLimit();
         concurrentEnrollment();
         transferIsAtomicAndChecksCapacity();

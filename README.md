@@ -140,6 +140,13 @@ ou de turnos. Use `/api/acoes/resumo?minimo=3` para ver ações com pelo menos
 três vagas somadas entre seus turnos. O filtro mantém a ordem de cadastro;
 omitir o mínimo ou informar zero inclui ações lotadas. A consulta não altera inscrições.
 
+Para consultar o resumo aos poucos, use `/api/acoes/resumo?pagina=2&limite=10`.
+A página começa em 1; o limite aceita de 1 a 1.000 ações e é obrigatório
+quando houver página. Só informar o limite retorna a primeira página.
+O recorte ocorre após o filtro `minimo`, sem alterar a ordem. Páginas
+além do resultado retornam uma lista vazia. Sem esses parâmetros,
+a resposta continua trazendo a lista completa.
+
 Use `GET /api/turnos/por-id/{id}` para consultar um turno que já conhece,
 mesmo que tenha ficado lotado. A resposta inclui só o resumo e as contagens;
 um identificador inválido retorna 400 e um turno não encontrado retorna 404.

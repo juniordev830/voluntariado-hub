@@ -140,6 +140,20 @@ class VolunteerHttpDemoTest {
             for (var invalid : List.of("", "-1", "texto", "2147483648")) {
                 assertEquals(400, send(client, endpoint + "?minimo=" + invalid, "GET").statusCode());
             }
+            var page = send(client, endpoint + "?pagina=1&limite=1&minimo=1", "GET");
+            assertEquals(200, page.statusCode());
+            assertEquals(mapper.readTree(available.body()), mapper.readTree(page.body()));
+            assertEquals(mapper.readTree(first.body()).get(0),
+                    mapper.readTree(send(client, endpoint + "?limite=1", "GET").body()).get(0));
+            var nextPage = send(client, endpoint + "?pagina=2&limite=1", "GET");
+            assertEquals(200, nextPage.statusCode());
+            assertEquals(mapper.readTree(available.body()), mapper.readTree(nextPage.body()));
+            var beyond = send(client, endpoint + "?pagina=2147483647&limite=1000", "GET");
+            assertEquals(200, beyond.statusCode());
+            assertEquals(0, mapper.readTree(beyond.body()).size());
+            for (var invalid : List.of("pagina=0", "pagina=", "pagina=2147483648", "limite=0", "limite=1001", "pagina=1")) {
+                assertEquals(400, send(client, endpoint + "?" + invalid, "GET").statusCode());
+            }
             assertEquals(405, send(client, endpoint, "POST").statusCode());
             assertEquals(first.body(), send(client, endpoint, "GET").body());
 

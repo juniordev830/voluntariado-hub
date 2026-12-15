@@ -54,20 +54,36 @@ public class VolunteerHttpDemo {
 
         record ActionSummary(String action, int shifts, int capacity, int enrolled, int available) {}
 
-        @GetMapping("/api/acoes/resumo")
-        List<ActionSummary> actionSummary(@RequestParam(name = "minimo", required = false) String minimo) {
-            int minimum = 0;
-            if (minimo != null) {
-                try {
-                    if (!minimo.matches("[0-9]{1,10}")) throw new NumberFormatException();
-                    minimum = Integer.parseInt(minimo);
-                } catch (NumberFormatException error) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe um mínimo de vagas inteiro e não negativo.");
-                }
+        private static int summaryInteger(String input, int fallback, int min, int max, String field) {
+            if (input == null) return fallback;
+            try {
+                if (!input.matches("[0-9]{1,10}")) throw new NumberFormatException();
+                int value = Integer.parseInt(input);
+                if (value < min || value > max) throw new NumberFormatException();
+                return value;
+            } catch (NumberFormatException error) {
+                String message = field.equals("minimo") ? "Informe um mínimo de vagas inteiro e não negativo."
+                        : "Parâmetro inválido: " + field;
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
             }
-            int requiredPlaces = minimum;
+        }
+
+        @GetMapping("/api/acoes/resumo")
+        List<ActionSummary> actionSummary(
+                @RequestParam(name = "minimo", required = false) String minimo,
+                @RequestParam(name = "pagina", required = false) String pagina,
+                @RequestParam(name = "limite", required = false) String limite) {
+            int requiredPlaces = summaryInteger(minimo, 0, 0, Integer.MAX_VALUE, "minimo");
+            int page = summaryInteger(pagina, 1, 1, Integer.MAX_VALUE, "pagina");
+            int size = summaryInteger(limite, Integer.MAX_VALUE, 1, 1000, "limite");
+            if (pagina != null && limite == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe limite ao solicitar uma página.");
+            }
+            long offset = (page - 1L) * size;
             return hub.capacityByAction().entrySet().stream()
                     .filter(entry -> entry.getValue().available() >= requiredPlaces)
+                    .skip(offset)
+                    .limit(size)
                     .map(entry -> {
                         var totals = entry.getValue();
                         return new ActionSummary(entry.getKey(), totals.shifts(), totals.capacity(),

@@ -573,6 +573,27 @@ public final class VolunteerHubTest {
         check(hub.capacityForAction(valid).available() == 5, "Consulta preserva as vagas");
     }
 
+    private static void transfersWholeGroupOnlyAfterValidatingEveryMember() {
+        var hub = new VolunteerHub();
+        hub.addShift("origem", "Triagem", 3);
+        hub.addShift("destino", "Entrega", 1);
+        hub.enrollGroup("origem", List.of("ana", "bia"));
+        fails(IllegalStateException.class, () -> hub.transferGroup("origem", "destino", List.of("ana", "bia")));
+        check(hub.getShift("origem").enrolled() == 2 && hub.getShift("destino").enrolled() == 0,
+                "Capacidade insuficiente preserva ambos os turnos");
+        hub.resizeShift("destino", 3);
+        fails(IllegalStateException.class, () -> hub.transferGroup("origem", "destino", List.of("ana", "fora")));
+        fails(IllegalArgumentException.class, () -> hub.transferGroup("origem", "destino", List.of("ana", "ana")));
+        fails(IllegalArgumentException.class, () -> hub.transferGroup("origem", "origem", List.of("ana")));
+        hub.enroll("destino", "bia");
+        fails(IllegalStateException.class, () -> hub.transferGroup("origem", "destino", List.of("ana", "bia")));
+        check(hub.getShift("origem").enrolled() == 2 && hub.getShift("destino").enrolled() == 1,
+                "Conflito nao transfere nem a pessoa que poderia mudar");
+        hub.cancel("destino", "bia");
+        check(hub.transferGroup("origem", "destino", List.of("ana", "bia")).enrolled() == 2
+                && hub.getShift("origem").enrolled() == 0, "Grupo inteiro transferido");
+    }
+
     public static void main(String[] args) throws InterruptedException {
         swapPreservesCapacityAndUpdatesBothEnrollments();
         invalidSwapKeepsTheOriginalEnrollments();
@@ -594,6 +615,7 @@ public final class VolunteerHubTest {
         respectsShiftCountLimit();
         concurrentEnrollment();
         transferIsAtomicAndChecksCapacity();
+        transfersWholeGroupOnlyAfterValidatingEveryMember();
         concurrentTransfersRespectCapacity();
         firstAvailableAssignmentIsAtomic();
         concurrentFirstAvailableAssignment();

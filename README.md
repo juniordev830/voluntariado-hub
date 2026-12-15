@@ -1,6 +1,6 @@
 # Voluntariado Hub
 
-**Navegação** · [Entrega](#entrega) · [Como executar](#como-executar) · [Alocacao automatica por prioridade](#alocacao-automatica-por-prioridade) · [Código e estudo](docs/ENGENHARIA_REVERSA.md)
+**Navegação** · [Entrega](#entrega) · [Como executar](#como-executar) · [Demonstração HTTP](#demonstração-http-local-opcional) · [Alocacao automatica por prioridade](#alocacao-automatica-por-prioridade) · [Código e estudo](docs/ENGENHARIA_REVERSA.md)
 
 Primeiro MVP **Java 17** de cadastro de turnos e inscrições de voluntários fictícios, com controle de capacidade. Nenhum dado pessoal real é necessário.
 
@@ -43,13 +43,19 @@ Inscrições dos mesmos voluntários em outros turnos não são alteradas.
 
 ## Como executar
 
-Instale JDK 17+, na raiz:
+Com o **JDK 17 ou mais recente** (não apenas o ambiente de execução), rode na raiz do clone. Para esta demonstração e os testes de domínio, não é preciso Maven:
 
 ```bash
 mkdir -p out
 javac -Xlint:all -Werror -d out src/VolunteerHub.java test/VolunteerHubTest.java
 java -cp out VolunteerHub
 java -cp out VolunteerHubTest
+```
+
+A primeira execução Java deve imprimir:
+
+```text
+manha - Mutirao de arrecadacao: 2 inscritos, 0 vagas livres
 ```
 
 A execução demonstrativa cria um turno com duas vagas e dois inscritos fictícios; os testes verificam duplicidade, cancelamento, vagas esgotadas, dados inválidos, transferências com rollback e concorrência.
@@ -86,7 +92,7 @@ A prévia reutiliza as regras de validação (IDs, duplicatas, inscrições exis
 
 ## Limites
 
-Por enquanto é uma aplicação em memória e terminal, **não** um sistema público com login. Regras de exclusividade valem somente dentro de uma instância. Persitência PostgreSQL, API Spring Boot, autenticação, múltiplas instâncias e interface acessível são etapas futuras. Não cadastrar nomes, emails ou documentos reais nesse MVP.
+O domínio roda em memória e tem uma demonstração no terminal. Já existe uma API Spring Boot local de consulta, descrita abaixo; ela não aceita inscrições nem outras escritas via HTTP. Não é um serviço público com login. Regras de exclusividade valem apenas dentro da mesma instância. Persistência PostgreSQL, autenticação, operação distribuída e interface acessível são etapas futuras. Não cadastre nomes, e-mails ou documentos reais nesse MVP.
 
 ## Estado
 

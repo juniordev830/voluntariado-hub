@@ -53,6 +53,7 @@ public final class VolunteerHub {
     private static String description(String value) {
         if (value == null || value.length() > 140 ||
             value.codePoints().anyMatch(cp -> Character.isISOControl(cp) ||
+                (cp >= Character.MIN_SURROGATE && cp <= Character.MAX_SURROGATE) ||
                 (cp >= 0x202A && cp <= 0x202E) || (cp >= 0x2066 && cp <= 0x2069))) {
             throw new IllegalArgumentException("Nome da acao invalido");
         }

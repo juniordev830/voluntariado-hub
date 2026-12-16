@@ -1,3 +1,4 @@
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
@@ -72,7 +73,8 @@ public class VolunteerHttpDemo {
         List<ActionSummary> actionSummary(
                 @RequestParam(name = "minimo", required = false) String minimo,
                 @RequestParam(name = "pagina", required = false) String pagina,
-                @RequestParam(name = "limite", required = false) String limite) {
+                @RequestParam(name = "limite", required = false) String limite,
+                @RequestParam(name = "ordenar", required = false) String ordenar) {
             int requiredPlaces = summaryInteger(minimo, 0, 0, Integer.MAX_VALUE, "minimo");
             int page = summaryInteger(pagina, 1, 1, Integer.MAX_VALUE, "pagina");
             int size = summaryInteger(limite, Integer.MAX_VALUE, 1, 1000, "limite");
@@ -80,9 +82,18 @@ public class VolunteerHttpDemo {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe limite ao solicitar uma página.");
             }
             long offset = (page - 1L) * size;
-            return hub.capacityByAction().entrySet().stream()
-                    .filter(entry -> entry.getValue().available() >= requiredPlaces)
-                    .skip(offset)
+            if (ordenar != null && !ordenar.equals("vagas")) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Parâmetro inválido: ordenar");
+            }
+            var entries = hub.capacityByAction().entrySet().stream()
+                    .filter(entry -> entry.getValue().available() >= requiredPlaces);
+            if (ordenar != null) {
+                // Stream sorting is stable: ties retain registration order.
+                entries = entries.sorted(Comparator.comparingInt(
+                        (Map.Entry<String, VolunteerHub.ActionCapacity> entry) -> entry.getValue().available())
+                        .reversed());
+            }
+            return entries.skip(offset)
                     .limit(size)
                     .map(entry -> {
                         var totals = entry.getValue();

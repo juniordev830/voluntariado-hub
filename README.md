@@ -78,14 +78,19 @@ A escolha ocorre na ordem informada, ignora turnos sem vagas e falha sem efeitos
 
 ## Conferir disponibilidade antes de inscrever
 
-Use a mesma lista de prioridades para simular e efetivar uma inscrição:
+Depois de compilar com os comandos de **Como executar**, rode o [exemplo
+completo](examples/PreviaDeInscricao.java) na raiz do clone:
 
-```java
-VolunteerHub.ShiftView previa = hub.previewFirstAvailable(
-    List.of("manha", "tarde"), "pessoa-3");
-// Consulta sem consumir vaga.
-VolunteerHub.ShiftView confirmacao = hub.enrollFirstAvailable(
-    List.of("manha", "tarde"), "pessoa-3");
+```bash
+java -cp out examples/PreviaDeInscricao.java
+```
+
+A prévia indica `manha`. Outra pessoa fictícia então ocupa a única vaga
+da manhã, e a inscrição real recalcula a disponibilidade e confirma `tarde`:
+
+```text
+Turno na prévia: manha
+Turno confirmado: tarde
 ```
 
 A prévia reutiliza as regras de validação (IDs, duplicatas, inscrições existentes e capacidade), sem alterar a memória. **A prévia não é uma reserva:** outros usuários do mesmo processo podem ocupar a vaga entre consulta e confirmação, portanto o turno escolhido pode mudar ou a confirmação pode falhar. Ambas as chamadas são sincronizadas individualmente. Os testes cobrem essa diferença.

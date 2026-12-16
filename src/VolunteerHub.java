@@ -24,8 +24,8 @@ public final class VolunteerHub {
 
     private static final class Shift {
         final String id;
-        final String action;
-        final String actionKey;
+        String action;
+        String actionKey;
         int capacity;
         final Set<String> enrolled = new LinkedHashSet<>();
 
@@ -107,6 +107,15 @@ public final class VolunteerHub {
             throw new IllegalStateException("Capacidade menor que o total de inscritos");
         }
         shift.capacity = capacity;
+        return shift.snapshot();
+    }
+
+    /** Corrects the action while keeping the shift's identity and enrollments. */
+    public synchronized ShiftView renameAction(String shiftId, String action) {
+        Shift shift = requireShift(shiftId);
+        String name = description(action);
+        shift.action = name;
+        shift.actionKey = actionKey(name);
         return shift.snapshot();
     }
 

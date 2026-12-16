@@ -594,7 +594,26 @@ public final class VolunteerHubTest {
                 && hub.getShift("origem").enrolled() == 0, "Grupo inteiro transferido");
     }
 
+    private static void renamesActionWithoutRecreatingShift() {
+        var hub = new VolunteerHub();
+        var before = hub.addShift("manha", "Entregas", 3);
+        hub.addShift("tarde", "Doação", 2);
+        hub.enroll("manha", "pessoa");
+        fails(IllegalArgumentException.class, () -> hub.renameAction("manha", " "));
+        check(hub.getShift("manha").action().equals("Entregas"), "Nome inválido não altera turno");
+        var corrected = hub.renameAction("manha", "  Doac\u0327a\u0303o  ");
+        check(corrected.id().equals(before.id()) && corrected.enrolled() == 1
+                && corrected.available() == 2, "Correção preserva identidade, vagas e inscritos");
+        check(hub.capacityForAction("Entregas").shifts() == 0, "Ação antiga deixa o resumo");
+        check(hub.capacityForAction("Doação").equals(new VolunteerHub.ActionCapacity(2, 5, 1, 4)),
+                "Ações equivalentes são agrupadas após a correção");
+        check(hub.listShifts().get(0).equals(corrected)
+                && hub.shiftsForVolunteer("pessoa").equals(List.of(corrected)),
+                "Ordem e vínculo são preservados");
+    }
+
     public static void main(String[] args) throws InterruptedException {
+        renamesActionWithoutRecreatingShift();
         swapPreservesCapacityAndUpdatesBothEnrollments();
         invalidSwapKeepsTheOriginalEnrollments();
         identicalConcurrentSwapsApplyExactlyOnce();

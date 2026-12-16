@@ -15,6 +15,7 @@ Primeiro MVP **Java 17** de cadastro de turnos e inscrições de voluntários fi
 - Consultar vagas livres e inscrições por turno.
 - Listar turnos com pelo menos o número desejado de vagas livres: `hub.listAvailableShifts(2)` devolve uma lista imutável na ordem de cadastro. Consultar não reserva vagas. Use `hub.listAvailableShifts("Mutirão", 2)` para limitar a consulta ao nome da ação; espaços nas pontas são ignorados e grafias Unicode equivalentes são agrupadas.
 - Nomes de ações com Unicode incompleto são rejeitados antes do cadastro, para não trocar caracteres ao exibir os turnos. Acentos e emojis válidos são preservados.
+- Corrigir a ação vinculada a um turno com `hub.renameAction("manha", "Distribuição")`. O turno mantém o ID, as vagas e as inscrições; as consultas passam a agrupá-lo pela nova ação. A demonstração HTTP continua somente para consulta.
 - Ajustar a capacidade de um turno com `hub.resizeShift("manha", 4)` sem cancelar inscrições. Se o novo limite for menor que o total de inscritos, a operação é rejeitada sem mudar o turno.
 - Consultar todos os turnos vinculados a um identificador de voluntário com `shiftsForVolunteer(String)`; resultado imutável na ordem de cadastro, atualizado após cancelamentos e transferências.
 - Inscrever automaticamente no primeiro turno com vagas em uma lista de prioridades; valida todos os candidatos antes de alterar qualquer inscrição.

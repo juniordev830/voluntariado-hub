@@ -146,6 +146,11 @@ ou de turnos. Use `/api/acoes/resumo?minimo=3` para ver ações com pelo menos
 três vagas somadas entre seus turnos. O filtro mantém a ordem de cadastro;
 omitir o mínimo ou informar zero inclui ações lotadas. A consulta não altera inscrições.
 
+Use `/api/acoes/resumo?ordenar=vagas` para priorizar ações com mais vagas livres.
+Em caso de empate, mantém-se a ordem de cadastro. A ordenação é aplicada
+após o filtro de mínimo e antes da paginação. Sem o parâmetro, o resumo
+continua na ordem de cadastro.
+
 Para consultar o resumo aos poucos, use `/api/acoes/resumo?pagina=2&limite=10`.
 A página começa em 1; o limite aceita de 1 a 1.000 ações e é obrigatório
 quando houver página. Só informar o limite retorna a primeira página.

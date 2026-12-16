@@ -132,6 +132,15 @@ class VolunteerHttpDemoTest {
                     ]
                     """), mapper.readTree(first.body()));
             assertEquals(first.body(), send(client, endpoint + "?minimo=0", "GET").body());
+            var sorted = send(client, endpoint + "?ordenar=vagas&limite=1", "GET");
+            assertEquals(200, sorted.statusCode());
+            assertEquals(mapper.readTree(first.body()).get(1), mapper.readTree(sorted.body()).get(0));
+            var sortedSecond = send(client, endpoint + "?ordenar=vagas&pagina=2&limite=1", "GET");
+            assertEquals(mapper.readTree(first.body()).get(0), mapper.readTree(sortedSecond.body()).get(0));
+            var sortedFiltered = send(client, endpoint + "?ordenar=vagas&minimo=1&pagina=2&limite=1", "GET");
+            assertEquals(0, mapper.readTree(sortedFiltered.body()).size());
+            assertEquals(400, send(client, endpoint + "?ordenar=", "GET").statusCode());
+            assertEquals(400, send(client, endpoint + "?ordenar=action", "GET").statusCode());
             var available = send(client, endpoint + "?minimo=6", "GET");
             assertEquals(200, available.statusCode());
             assertEquals(1, mapper.readTree(available.body()).size());
@@ -177,6 +186,9 @@ class VolunteerHttpDemoTest {
             var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
             var mapper = JsonMapper.builder().build();
             var endpoint = base + "/por-id/livros-tarde";
+            var summaries = "http://127.0.0.1:" + app.getWebServer().getPort() + "/api/acoes/resumo";
+            assertEquals(send(client, summaries, "GET").body(),
+                    send(client, summaries + "?ordenar=vagas", "GET").body());
 
             var initial = send(client, endpoint, "GET");
             assertEquals(200, initial.statusCode());

@@ -42,6 +42,26 @@ O cancelamento exige de 1 a 10.000 identificadores distintos, todos com
 inscrição ativa naquele turno; caso contrário, nenhuma vaga é liberada.
 Inscrições dos mesmos voluntários em outros turnos não são alteradas.
 
+## Arquitetura em execução
+
+```mermaid
+flowchart TD
+    app["Aplicação Java"] --> oper["Comandos: turnos e inscrições"]
+    app --> query["Consultas e prévias sem gravação"]
+    http["Demo Spring local: consultas HTTP GET"] --> query
+    oper --> hub["VolunteerHub: regras e sincronização"]
+    query --> hub
+    hub --> data["Turnos e inscrições em memória"]
+    query --> view["Visões de turnos e totais por ação"]
+```
+
+O [domínio Java](src/VolunteerHub.java) guarda os turnos em memória por
+instância e valida capacidade e duplicidade nas alterações. Prévia não
+reserva vaga: a confirmação volta a validar os dados atuais.
+A [demo Spring](src/VolunteerHttpDemo.java) inicia com dados fictícios e
+expõe consultas a partir da mesma biblioteca, sem rotas de escrita.
+Reiniciar o processo não preserva inscrições.
+
 ## Como executar
 
 Com o **JDK 17 ou mais recente** (não apenas o ambiente de execução), rode na raiz do clone. Para esta demonstração e os testes de domínio, não é preciso Maven:

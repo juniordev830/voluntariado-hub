@@ -46,14 +46,45 @@ Inscrições dos mesmos voluntários em outros turnos não são alteradas.
 
 ```mermaid
 flowchart TD
-    app["Aplicação Java"] --> oper["Comandos: turnos e inscrições"]
-    app --> query["Consultas e prévias sem gravação"]
-    http["Demo Spring local: consultas HTTP GET"] --> query
-    oper --> hub["VolunteerHub: regras e sincronização"]
-    query --> hub
-    hub --> data["Turnos e inscrições em memória"]
-    query --> view["Visões de turnos e totais por ação"]
+    subgraph entradas["Interfaces"]
+        java("Prévia e confirmação Java<br/>examples/PreviaDeInscricao.java")
+        http("Consultas GET na demo<br/>VolunteerHttpDemo.java")
+    end
+    subgraph nucleo["Regras da biblioteca"]
+        comandos("Mudanças de turno e inscrição<br/>VolunteerHub.java · enroll")
+        consultas("Leitura e capacidade<br/>VolunteerHub.java · capacityForAction")
+    end
+    subgraph memoria["Estado por instância"]
+        turnos("Turnos e inscritos em memória<br/>VolunteerHub.java · shifts / Shift")
+    end
+    subgraph resposta["Visões de leitura"]
+        turno("Vagas de um turno<br/>VolunteerHub.java · ShiftView")
+        acao("Totais por ação<br/>VolunteerHub.java · ActionCapacity")
+    end
+    java -->|confirma inscrição| comandos
+    java -->|consulta prévia| consultas
+    http -->|consulta sem gravar| consultas
+    comandos -->|valida e altera| turnos
+    consultas -->|lê sem reservar| turnos
+    consultas -->|retorna vagas| turno
+    consultas -->|soma capacidades| acao
+
+    classDef entrada fill:#DCECFB,stroke:#587B9A,color:#172C42
+    classDef regra fill:#DDF2E6,stroke:#498467,color:#193B2C
+    classDef estado fill:#FBE8D7,stroke:#A07146,color:#462D1A
+    classDef saida fill:#F7DFE8,stroke:#9B6280,color:#43243A
+    class java,http entrada
+    class comandos,consultas regra
+    class turnos estado
+    class turno,acao saida
+    style entradas fill:#F0F7FD,stroke:#587B9A,color:#172C42,rx:12,ry:12
+    style nucleo fill:#EFF8F2,stroke:#498467,color:#193B2C,rx:12,ry:12
+    style memoria fill:#FFF4E8,stroke:#A07146,color:#462D1A,rx:12,ry:12
+    style resposta fill:#FDF1F5,stroke:#9B6280,color:#43243A,rx:12,ry:12
 ```
+
+Fontes do mapa: [exemplo Java](examples/PreviaDeInscricao.java),
+[regras e modelos](src/VolunteerHub.java) e [demo HTTP](src/VolunteerHttpDemo.java).
 
 O [domínio Java](src/VolunteerHub.java) guarda os turnos em memória por
 instância e valida capacidade e duplicidade nas alterações. Prévia não

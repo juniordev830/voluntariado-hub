@@ -42,11 +42,15 @@ class VolunteerHttpDemoTest {
             var empty = send(client, base + "?minimo=7", "GET");
             assertEquals(200, empty.statusCode());
             assertEquals(List.of(), ids(json.readTree(empty.body())));
-            for (var query : List.of("?minimo=0", "?minimo=texto", "?acao=%20")) {
+            for (var query : List.of("?minimo=0", "?minimo=-1", "?minimo=10001", "?minimo=2147483648",
+                    "?minimo=texto", "?minimo=", "?minimo=%20", "?minimo=1&minimo=2", "?acao=%20")) {
                 assertEquals(400, send(client, base + query, "GET").statusCode());
             }
             assertEquals(405, send(client, base, "POST").statusCode());
             assertEquals(initial.body(), send(client, base, "GET").body());
+            assertEquals(initial.body(), send(client, base + "?minimo=1", "GET").body());
+            assertEquals(initial.body(), send(client, base + "?minimo=%201%20", "GET").body());
+            assertEquals(List.of(), ids(json.readTree(send(client, base + "?minimo=10000", "GET").body())));
         }
     }
 

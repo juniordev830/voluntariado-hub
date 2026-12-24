@@ -115,10 +115,11 @@ public class VolunteerHttpDemo {
         @GetMapping("/api/turnos/disponiveis")
         List<VolunteerHub.ShiftView> available(
                 @RequestParam(name = "acao", required = false) String acao,
-                @RequestParam(name = "minimo", defaultValue = "1") int minimo) {
+                @RequestParam(name = "minimo", required = false) String minimo) {
             try {
-                return acao == null ? hub.listAvailableShifts(minimo)
-                        : hub.listAvailableShifts(acao, minimo);
+                int minimum = minimo == null ? 1 : Integer.parseInt(minimo.strip());
+                return acao == null ? hub.listAvailableShifts(minimum)
+                        : hub.listAvailableShifts(acao, minimum);
             } catch (IllegalArgumentException error) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Filtro inválido", error);
             }

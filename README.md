@@ -48,11 +48,11 @@ Inscrições dos mesmos voluntários em outros turnos não são alteradas.
 flowchart TD
     subgraph entradas["Interfaces"]
         java("Prévia e confirmação Java<br/>examples/PreviaDeInscricao.java")
-        http("Consultas GET na demo<br/>VolunteerHttpDemo.java")
+        http("Consultas GET e filtros<br/>VolunteerHttpDemo.java")
     end
     subgraph nucleo["Regras da biblioteca"]
         comandos("Mudanças de turno e inscrição<br/>VolunteerHub.java · enroll")
-        consultas("Leitura e capacidade<br/>VolunteerHub.java · capacityForAction")
+        consultas("Vagas e capacidade<br/>VolunteerHub.java · consultas")
     end
     subgraph memoria["Estado por instância"]
         turnos("Turnos e inscritos em memória<br/>VolunteerHub.java · shifts / Shift")
@@ -63,7 +63,7 @@ flowchart TD
     end
     java -->|confirma inscrição| comandos
     java -->|consulta prévia| consultas
-    http -->|consulta sem gravar| consultas
+    http -->|valida filtros e consulta| consultas
     comandos -->|valida e altera| turnos
     consultas -->|lê sem reservar| turnos
     consultas -->|retorna vagas| turno
@@ -186,7 +186,7 @@ curl 'http://127.0.0.1:8080/api/acoes/resumo'
 
 `acao` é opcional e corresponde ao nome exato após remover espaços nas pontas, inclusive
 espaços inseparáveis copiados de textos. Acentos compostos ou digitados com marcas combinantes são equivalentes, sem ignorar acentos, maiúsculas ou espaços internos. O turno mantém sua grafia, e o resumo usa a grafia do primeiro turno.
-`minimo` é inclusivo, aceita 1 a 10000 e assume 1 quando omitido. A resposta
+`minimo` é inclusivo, aceita 1 a 10000 e assume 1 quando omitido. Um valor explicitamente vazio ou só com espaços é inválido (HTTP 400). A resposta
 contém somente o identificador do turno, o nome da ação e os totais de capacidade,
 inscritos e vagas. Filtros inválidos retornam HTTP 400.
 

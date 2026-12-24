@@ -10,7 +10,20 @@ javac -Xlint:all -Werror -d out src/VolunteerHub.java test/VolunteerHubTest.java
 java -cp out VolunteerHubTest
 ```
 
-Se a classe de teste usar entrada diferente, seguir o comando exato indicado no README.
+Execute também a demonstração principal, o exemplo de prévia/confirmação e
+a suíte HTTP Spring Boot com dados fictícios, sempre em loopback:
+
+```bash
+java -cp out VolunteerHub
+java -cp out examples/PreviaDeInscricao.java
+mvn --batch-mode --no-transfer-progress test
+```
+
+A versão inicial é uma biblioteca em memória: cadastro de ações e turnos,
+inscrição e consulta de vagas. O terceiro pedido para um turno de duas
+vagas deve falhar sem alterar as inscrições. API autenticada e persistência
+foram propostas como evolução, não fazem parte do primeiro incremento.
+A demo HTTP tem apenas consultas e perde seu estado ao reiniciar.
 
 ## Regressões importantes
 
@@ -19,6 +32,7 @@ Se a classe de teste usar entrada diferente, seguir o comando exato indicado no 
 - Falha de transferência não pode perder a inscrição de origem.
 - Concorrência não deve produzir mais inscritos que a capacidade.
 - Priorização automática e lista de turnos vazia.
+- Filtros HTTP repetidos retornam 400, inclusive chaves percent-encoded equivalentes, sem confundir uma vírgula literal no nome da ação ou alterar vagas.
 
 ## Próximo incremento
 

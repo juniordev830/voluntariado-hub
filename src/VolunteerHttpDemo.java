@@ -2,6 +2,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
+import jakarta.servlet.http.HttpServletRequest;
+
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -45,11 +47,24 @@ public class VolunteerHttpDemo {
         }
 
         @GetMapping("/api/acoes/capacidade")
-        VolunteerHub.ActionCapacity capacity(@RequestParam(name = "acao") String acao) {
+        VolunteerHub.ActionCapacity capacity(@RequestParam(name = "acao") String acao,
+                HttpServletRequest request) {
+            requireSingleValues(request, "acao");
             try {
                 return hub.capacityForAction(acao);
             } catch (IllegalArgumentException error) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ação inválida", error);
+            }
+        }
+
+        // Spring can coerce repeated String parameters into one comma-separated value,
+        // which is also a legitimate action name. Check raw decoded multiplicity first.
+        private static void requireSingleValues(HttpServletRequest request, String... names) {
+            for (String name : names) {
+                String[] values = request.getParameterValues(name);
+                if (values != null && values.length != 1) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Filtro repetido: " + name);
+                }
             }
         }
 
@@ -74,7 +89,9 @@ public class VolunteerHttpDemo {
                 @RequestParam(name = "minimo", required = false) String minimo,
                 @RequestParam(name = "pagina", required = false) String pagina,
                 @RequestParam(name = "limite", required = false) String limite,
-                @RequestParam(name = "ordenar", required = false) String ordenar) {
+                @RequestParam(name = "ordenar", required = false) String ordenar,
+                HttpServletRequest request) {
+            requireSingleValues(request, "minimo", "pagina", "limite", "ordenar");
             int requiredPlaces = summaryInteger(minimo, 0, 0, Integer.MAX_VALUE, "minimo");
             int page = summaryInteger(pagina, 1, 1, Integer.MAX_VALUE, "pagina");
             int size = summaryInteger(limite, Integer.MAX_VALUE, 1, 1000, "limite");
@@ -115,7 +132,9 @@ public class VolunteerHttpDemo {
         @GetMapping("/api/turnos/disponiveis")
         List<VolunteerHub.ShiftView> available(
                 @RequestParam(name = "acao", required = false) String acao,
-                @RequestParam(name = "minimo", required = false) String minimo) {
+                @RequestParam(name = "minimo", required = false) String minimo,
+                HttpServletRequest request) {
+            requireSingleValues(request, "acao", "minimo");
             try {
                 int minimum = minimo == null ? 1 : Integer.parseInt(minimo.strip());
                 return acao == null ? hub.listAvailableShifts(minimum)

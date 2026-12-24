@@ -48,7 +48,7 @@ Inscrições dos mesmos voluntários em outros turnos não são alteradas.
 flowchart TD
     subgraph entradas["Interfaces"]
         java("Prévia e confirmação Java<br/>examples/PreviaDeInscricao.java")
-        http("Consultas GET e filtros<br/>VolunteerHttpDemo.java")
+        http("Consultas GET · filtros únicos<br/>VolunteerHttpDemo.java")
     end
     subgraph nucleo["Regras da biblioteca"]
         comandos("Mudanças de turno e inscrição<br/>VolunteerHub.java · enroll")
@@ -188,7 +188,11 @@ curl 'http://127.0.0.1:8080/api/acoes/resumo'
 espaços inseparáveis copiados de textos. Acentos compostos ou digitados com marcas combinantes são equivalentes, sem ignorar acentos, maiúsculas ou espaços internos. O turno mantém sua grafia, e o resumo usa a grafia do primeiro turno.
 `minimo` é inclusivo, aceita 1 a 10000 e assume 1 quando omitido. Um valor explicitamente vazio ou só com espaços é inválido (HTTP 400). A resposta
 contém somente o identificador do turno, o nome da ação e os totais de capacidade,
-inscritos e vagas. Filtros inválidos retornam HTTP 400.
+inscritos e vagas. Filtros inválidos retornam HTTP 400. Cada filtro escalar aceita apenas uma
+ocorrência: por exemplo, `acao=A&acao=B` é recusado, enquanto
+`acao=A%2CB` consulta literalmente a ação `A,B`. A mesma proteção vale
+para o resumo paginado e a consulta de capacidade; filtros repetidos não
+são concatenados nem interpretados como uma ação diferente.
 
 Em `/api/acoes/capacidade`, `acao` é obrigatório. A resposta totaliza todos
 os turnos da ação, inclusive os lotados: `shifts`, `capacity`, `enrolled` e

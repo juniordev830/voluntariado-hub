@@ -218,6 +218,33 @@ class VolunteerHttpDemoTest {
         }
     }
 
+    @Test
+    void rejectsRepeatedScalarFiltersWithoutConflatingLiteralCommas() throws Exception {
+        try (var app = (ServletWebServerApplicationContext) VolunteerHttpDemo.application()
+                .run("--server.port=0", "--spring.main.banner-mode=off")) {
+            var client = HttpClient.newHttpClient();
+            var mapper = JsonMapper.builder().build();
+            var hub = app.getBean(VolunteerHub.class);
+            hub.addShift("virgula", "A,B", 2);
+            var base = "http://127.0.0.1:" + app.getWebServer().getPort();
+            for (var endpoint : List.of("/api/turnos/disponiveis", "/api/acoes/capacidade")) {
+                var single = send(client, base + endpoint + "?acao=A%2CB", "GET");
+                assertEquals(200, single.statusCode());
+                assertEquals(400, send(client, base + endpoint + "?acao=A&acao=B", "GET").statusCode());
+                assertEquals(400, send(client, base + endpoint + "?acao=A&%61cao=B", "GET").statusCode());
+                assertEquals(400, send(client, base + endpoint + "?acao=A%2CB&acao=A%2CB", "GET").statusCode());
+                assertEquals(single.body(), send(client, base + endpoint + "?acao=A%2CB", "GET").body());
+            }
+            assertEquals(List.of("virgula"), ids(mapper.readTree(send(client,
+                    base + "/api/turnos/disponiveis?acao=A%2CB", "GET").body())));
+            assertEquals(2, mapper.readTree(send(client,
+                    base + "/api/acoes/capacidade?acao=A%2CB", "GET").body()).get("available").asInt());
+            assertEquals(400, send(client, base + "/api/acoes/resumo?minimo=1&minimo=2", "GET").statusCode());
+            assertEquals(400, send(client, base + "/api/acoes/resumo?limite=1&limite=1", "GET").statusCode());
+            assertEquals(400, send(client, base + "/api/acoes/resumo?ordenar=vagas&ordenar=vagas", "GET").statusCode());
+        }
+    }
+
     private static List<String> ids(JsonNode shifts) {
         List<String> ids = new ArrayList<>();
         shifts.forEach(shift -> ids.add(shift.get("id").asString()));

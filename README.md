@@ -230,6 +230,31 @@ Não é um servidor para publicação. Rode `mvn test` para exercitar o endpoint
 por HTTP em uma porta local temporária. A demonstração Java sem Maven continua
 disponível com os comandos acima.
 
+### Dependências e verificação de segurança
+
+O Maven fixa o Tomcat incorporado em **11.0.30** e SnakeYAML em **2.7**.
+A [Apache](https://tomcat.apache.org/security-11.html#Fixed_in_Apache_Tomcat_11.0.30)
+documenta correções em 11.0.30 (incluindo CVE-2026-137115 e CVE-2026-137599)
+para versões anteriores. O
+[changelog SnakeYAML](https://github.com/snakeyaml/snakeyaml/blob/master/src/changes/changes.xml)
+registra a remoção relacionada ao problema #1115 em 2.7.
+Essa atualização não implica que as falhas tenham sido exploradas neste projeto.
+
+O CI mantém os testes de domínio e HTTP e confere as versões efetivamente
+incluídas em `BOOT-INF/lib/` no JAR. Para repetir a conferência, com Python 3
+e Maven instalados:
+
+```sh
+python3 -B -m unittest discover -s tests -v
+mvn --batch-mode --no-transfer-progress package
+python3 -B scripts/check-runtime-versions.py target/voluntariado-hub-demo-0.1.0-SNAPSHOT.jar
+```
+
+O verificador recusa versões ausentes, antigas ou misturadas dos três módulos
+Tomcat e de SnakeYAML. Ele não substitui uma auditoria completa de dependências
+nem autoriza publicação da demonstração local.
+
+
 
 No domínio Java, `transferGroup(origem, destino, ids)` move todas as
 inscrições ativas do grupo e retorna um retrato do turno de destino.

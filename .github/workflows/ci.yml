@@ -25,11 +25,20 @@ jobs:
       - run: java -cp out VolunteerHubTest
       - run: java -cp out VolunteerHub
 
-      - name: Demonstracao Spring por HTTP
-        run: mvn --batch-mode --no-transfer-progress test
+      - name: Validar candidato de fontes e extrair
+        run: |
+          python3 -B -m unittest discover -s tests -v
+          python3 -B scripts/package_candidate.py "$RUNNER_TEMP/voluntariado-candidate.zip"
+          python3 -m zipfile -e "$RUNNER_TEMP/voluntariado-candidate.zip" "$RUNNER_TEMP/voluntariado-candidate"
+          echo "CANDIDATE_ROOT=$RUNNER_TEMP/voluntariado-candidate" >> "$GITHUB_ENV"
+
+      - name: Demonstracao Spring por HTTP do candidato extraído
+        run: |
+          cd "$CANDIDATE_ROOT"
+          mvn --batch-mode --no-transfer-progress test
 
       - name: Verificar versões de segurança no JAR final
         run: |
-          python3 -B -m unittest discover -s tests -v
+          cd "$CANDIDATE_ROOT"
           mvn --batch-mode --no-transfer-progress package -DskipTests
           python3 -B scripts/check-runtime-versions.py target/voluntariado-hub-demo-0.1.0-SNAPSHOT.jar

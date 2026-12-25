@@ -51,7 +51,7 @@ flowchart TD
         http("Consultas GET · filtros únicos<br/>VolunteerHttpDemo.java")
     end
     subgraph nucleo["Regras da biblioteca"]
-        comandos("Mudanças de turno e inscrição<br/>VolunteerHub.java · enroll")
+        comandos("Comandos Java · candidatos fora do lock<br/>mutações sob bloqueio da instância")
         consultas("Vagas e capacidade<br/>VolunteerHub.java · consultas")
     end
     subgraph memoria["Estado por instância"]
@@ -126,7 +126,7 @@ VolunteerHub.ShiftView turno = hub.enrollFirstAvailable(
 // turno.id() == "tarde"
 ```
 
-A escolha ocorre na ordem informada, ignora turnos sem vagas e falha sem efeitos parciais em caso de identificadores invalidos, repetidos ou quando o voluntario ja esta inscrito em um turno candidato. A chamada e sincronizada por instancia. Nao se aplica a bancos de dados ou instancias distribuidas.
+A escolha ocorre na ordem informada, ignora turnos sem vagas e falha sem efeitos parciais em caso de identificadores invalidos, repetidos ou quando o voluntario ja esta inscrito em um turno candidato. A lista de 1 a 100 candidatos é copiada e validada fora do bloqueio da instância, incluindo seu limite real de iteração. A seleção, a verificação de vagas e a inscrição usam o mesmo bloqueio, sem executar código da lista do chamador dentro dele. Não se aplica a bancos de dados ou instâncias distribuídas.
 
 ## Conferir disponibilidade antes de inscrever
 
@@ -145,7 +145,7 @@ Turno na prévia: manha
 Turno confirmado: tarde
 ```
 
-A prévia reutiliza as regras de validação (IDs, duplicatas, inscrições existentes e capacidade), sem alterar a memória. **A prévia não é uma reserva:** outros usuários do mesmo processo podem ocupar a vaga entre consulta e confirmação, portanto o turno escolhido pode mudar ou a confirmação pode falhar. Ambas as chamadas são sincronizadas individualmente. Os testes cobrem essa diferença.
+A prévia reutiliza as regras de validação (IDs, duplicatas, inscrições existentes e capacidade), sem alterar a memória. **A prévia não é uma reserva:** outros usuários do mesmo processo podem ocupar a vaga entre consulta e confirmação, portanto o turno escolhido pode mudar ou a confirmação pode falhar. Cada consulta ou confirmação usa uma cópia própria da lista e seleciona candidatos sob o bloqueio da instância. Os testes cobrem essa diferença e a rejeição de listas inválidas sem consumir vagas.
 
 ## Limites
 
@@ -158,6 +158,13 @@ O domínio roda em memória e tem uma demonstração no terminal. Já existe uma
 - [x] Consultar vagas restantes
 - [x] Testar que um turno de 2 vagas impede uma terceira inscrição
 - [ ] Persistência e API autenticada
+
+## Candidato interno reproduzível
+
+O [guia do candidato 0.1.0](docs/CANDIDATO.md) explica como gerar três ZIPs
+iguais, validar o manifesto, testar os exemplos e as consultas HTTP do
+código extraído e voltar à revisão anterior. Não contém binários,
+dependências ou dados pessoais e não autoriza redistribuição comercial.
 
 ## Documentação técnica
 

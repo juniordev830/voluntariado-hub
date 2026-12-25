@@ -282,37 +282,53 @@ public final class VolunteerHub {
      * Check every candidate and existing enrollment before changing any shift,
      * so invalid input and full shifts cannot cause partial enrollment.
      */
-    public synchronized ShiftView previewFirstAvailable(
-            List<String> candidateShiftIds, String volunteerId) {
-        return selectFirstAvailable(candidateShiftIds, volunteerId).snapshot();
+    public ShiftView previewFirstAvailable(List<String> candidateShiftIds, String volunteerId) {
+        String volunteer = token(volunteerId, "voluntario");
+        List<String> ids = validatedCandidates(candidateShiftIds);
+        synchronized (this) {
+            return selectFirstAvailable(ids, volunteer).snapshot();
+        }
     }
 
-    public synchronized ShiftView enrollFirstAvailable(
-            List<String> candidateShiftIds, String volunteerId) {
-        Shift selected = selectFirstAvailable(candidateShiftIds, volunteerId);
-        selected.enrolled.add(volunteerId);
-        return selected.snapshot();
+    public ShiftView enrollFirstAvailable(List<String> candidateShiftIds, String volunteerId) {
+        String volunteer = token(volunteerId, "voluntario");
+        List<String> ids = validatedCandidates(candidateShiftIds);
+        synchronized (this) {
+            Shift selected = selectFirstAvailable(ids, volunteer);
+            selected.enrolled.add(volunteer);
+            return selected.snapshot();
+        }
     }
 
-    /**
-     * Resolves the eligible shift without modifying enrollments.
-     * The caller must re-run this selection when confirming a preview.
-     */
-    private Shift selectFirstAvailable(
-            List<String> candidateShiftIds, String volunteerId) {
+    private static List<String> validatedCandidates(List<String> candidateShiftIds) {
         if (candidateShiftIds == null || candidateShiftIds.isEmpty() || candidateShiftIds.size() > 100) {
             throw new IllegalArgumentException("Informe de 1 a 100 turnos candidatos");
         }
-        volunteerId = token(volunteerId, "voluntario");
-
+        // Caller-owned lists may run custom code while being iterated. Copy
+        // before locking the hub; bound actual consumption as well as size().
         Set<String> uniqueIds = new LinkedHashSet<>();
-        List<Shift> candidates = new ArrayList<>();
         for (String id : candidateShiftIds) {
-            Shift shift = requireShift(id);
-            if (!uniqueIds.add(shift.id)) {
-                throw new IllegalArgumentException("Turno candidato repetido: " + shift.id);
+            if (uniqueIds.size() == 100) {
+                throw new IllegalArgumentException("Informe de 1 a 100 turnos candidatos");
             }
-            candidates.add(shift);
+            if (!uniqueIds.add(token(id, "turno"))) {
+                throw new IllegalArgumentException("Turno candidato repetido: " + id);
+            }
+        }
+        if (uniqueIds.isEmpty()) {
+            throw new IllegalArgumentException("Informe de 1 a 100 turnos candidatos");
+        }
+        return List.copyOf(uniqueIds);
+    }
+
+    /**
+     * Resolves the eligible shift using a private copy of candidate IDs and
+     * the current hub state, under the same lock as enrollment.
+     */
+    private Shift selectFirstAvailable(List<String> candidateShiftIds, String volunteerId) {
+        List<Shift> candidates = new ArrayList<>(candidateShiftIds.size());
+        for (String id : candidateShiftIds) {
+            candidates.add(requireShift(id));
         }
 
         for (Shift shift : candidates) {

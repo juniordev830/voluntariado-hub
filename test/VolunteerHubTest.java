@@ -481,6 +481,49 @@ public final class VolunteerHubTest {
         check(hub.getShift("grupo").enrolled() == 0, "Grupo grande nao pode inscrever parcialmente");
     }
 
+    private static void copiesPriorityCandidatesOutsideTheHubLock() {
+        var hub = new VolunteerHub();
+        hub.addShift("manha", "Acao ficticia", 1);
+        hub.addShift("tarde", "Acao ficticia", 2);
+        var candidates = new java.util.AbstractList<String>() {
+            @Override public int size() {
+                check(!Thread.holdsLock(hub), "Tamanho da lista nao deve executar sob lock do hub");
+                return 2;
+            }
+            @Override public String get(int index) {
+                check(!Thread.holdsLock(hub), "Leitura dos candidatos nao deve executar sob lock do hub");
+                return List.of("manha", "tarde").get(index);
+            }
+        };
+        check(hub.previewFirstAvailable(candidates, "pessoa").id().equals("manha"), "Previa preserva ordem");
+        check(hub.getShift("manha").available() == 1, "Previa nao pode reservar vagas");
+        hub.enroll("manha", "outra");
+        check(hub.enrollFirstAvailable(candidates, "pessoa").id().equals("tarde"), "Confirmacao reavalia vagas");
+        fails(IllegalArgumentException.class, () -> hub.enrollFirstAvailable(
+                java.util.Arrays.asList("tarde", null), "mais-uma"));
+        check(hub.getShift("tarde").enrolled() == 1, "Lista invalida nao pode inscrever parcialmente");
+    }
+
+    private static void priorityCandidateIterationHasAnActualLimit() {
+        var hub = new VolunteerHub();
+        for (int i = 0; i <= 100; i++) hub.addShift("t" + i, "Acao ficticia", 1);
+        AtomicInteger consumed = new AtomicInteger();
+        var candidates = new java.util.AbstractList<String>() {
+            // Simulate a caller whose size no longer agrees with its iteration.
+            @Override public int size() { return 1; }
+            @Override public String get(int index) { return "t" + index; }
+            @Override public java.util.Iterator<String> iterator() {
+                return java.util.stream.IntStream.range(0, 101).mapToObj(i -> {
+                    consumed.incrementAndGet();
+                    return "t" + i;
+                }).iterator();
+            }
+        };
+        fails(IllegalArgumentException.class, () -> hub.enrollFirstAvailable(candidates, "fixture"));
+        check(consumed.get() == 101, "Candidatos devem ser limitados durante a iteracao");
+        check(hub.shiftsForVolunteer("fixture").isEmpty(), "Lista grande nao pode consumir vagas");
+    }
+
     private static void trimsPastedUnicodeSpacesInActionQueries() {
         VolunteerHub hub = new VolunteerHub();
         var morning = hub.addShift("manha", "\u00a0Mutirão fictício\u202f", 2);
@@ -623,6 +666,8 @@ public final class VolunteerHubTest {
         enrollsWholeGroupOnlyWhenAllCanJoin();
         cancelsWholeGroupOnlyWhenAllAreEnrolled();
         consumesBoundedInputOutsideTheHubLock();
+        copiesPriorityCandidatesOutsideTheHubLock();
+        priorityCandidateIterationHasAnActualLimit();
         summarizesCapacityByAction();
         summarizesAllActionsInRegistrationOrder();
         trimsPastedUnicodeSpacesInActionQueries();

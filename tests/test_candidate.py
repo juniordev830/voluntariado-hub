@@ -2,11 +2,14 @@
 import hashlib
 import importlib.util
 import json
+import os
+import stat
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,6 +24,79 @@ def run(*args, cwd):
 
 
 class CandidateTest(unittest.TestCase):
+    def test_rejects_source_alias_and_preserves_previous_archives(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            allowed = root / "README.md"
+            outside = root / "fixture-private.txt"
+            allowed.write_text("safe", encoding="utf-8")
+            outside.write_text("fictitious private content", encoding="utf-8")
+            previous = root / "previous.zip"
+            previous.write_bytes(b"previous")
+            with patch.object(package, "ROOT", root), patch.object(package, "FILES", ("README.md",)):
+                # A hard link is a regular file and resolve() alone cannot detect the alias.
+                allowed.unlink()
+                os.link(outside, allowed)
+                with self.assertRaises(ValueError):
+                    package.build(root / "candidate.zip")
+                self.assertFalse((root / "candidate.zip").exists())
+                self.assertEqual(b"previous", previous.read_bytes())
+                self.assertEqual("fictitious private content", outside.read_text(encoding="utf-8"))
+
+    def test_rejects_changed_source_identity_before_read(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            allowed = root / "README.md"
+            replacement = root / "replacement.txt"
+            allowed.write_text("original fixture", encoding="utf-8")
+            replacement.write_text("replacement fixture", encoding="utf-8")
+            original_open = os.open
+
+            def replace_before_open(filename, flags, *args, **kwargs):
+                if Path(filename) == allowed:
+                    replacement.replace(allowed)
+                return original_open(filename, flags, *args, **kwargs)
+
+            with patch.object(package, "ROOT", root), patch.object(package, "FILES", ("README.md",)):
+                with patch.object(os, "open", side_effect=replace_before_open):
+                    with self.assertRaises(ValueError):
+                        package.build(root / "candidate.zip")
+            self.assertFalse((root / "candidate.zip").exists())
+
+    @unittest.skipUnless(os.name == "posix", "POSIX file permissions")
+    def test_archive_is_private_even_with_permissive_umask(self):
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / "candidate.zip"
+            old_mask = os.umask(0)
+            try:
+                package.build(output)
+            finally:
+                os.umask(old_mask)
+            self.assertEqual(0o600, stat.S_IMODE(output.stat().st_mode))
+
+    def test_failed_archive_is_not_left_as_a_candidate(self):
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / "candidate.zip"
+            with patch.object(zipfile.ZipFile, "writestr", side_effect=OSError("synthetic write failure")):
+                with self.assertRaises(OSError):
+                    package.build(output)
+            self.assertFalse(output.exists())
+
+    @unittest.skipUnless(os.name == "posix", "POSIX allows replacement of an open file")
+    def test_failed_write_does_not_delete_a_replaced_destination(self):
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / "candidate.zip"
+
+            def replace_then_fail(*args, **kwargs):
+                output.unlink()
+                output.write_bytes(b"replacement fixture")
+                raise OSError("synthetic write failure")
+
+            with patch.object(zipfile.ZipFile, "writestr", side_effect=replace_then_fail):
+                with self.assertRaises(OSError):
+                    package.build(output)
+            self.assertEqual(b"replacement fixture", output.read_bytes())
+
     def test_reproducible_complete_and_executable(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

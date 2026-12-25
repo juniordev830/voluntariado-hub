@@ -2,6 +2,8 @@
 import argparse
 import hashlib
 import json
+import os
+import stat
 from pathlib import Path
 import zipfile
 
@@ -30,13 +32,24 @@ FILES = (
 )
 
 
+def read_source(name):
+    source = ROOT / name
+    before = source.lstat()
+    if (source.resolve(strict=True) != source or not stat.S_ISREG(before.st_mode)
+            or before.st_nlink != 1):
+        raise ValueError(f"Fonte regular sem alias obrigatória: {name}")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    flags |= getattr(os, "O_BINARY", 0)
+    with os.fdopen(os.open(source, flags), "rb") as stream:
+        opened = os.fstat(stream.fileno())
+        if (not stat.S_ISREG(opened.st_mode) or opened.st_nlink != 1
+                or not os.path.samestat(before, opened)):
+            raise ValueError(f"Fonte alterada durante abertura: {name}")
+        return stream.read()
+
+
 def build(destination):
-    entries = {}
-    for name in FILES:
-        source = ROOT / name
-        if source.resolve(strict=True) != source or not source.is_file():
-            raise ValueError(f"Fonte regular obrigatória: {name}")
-        entries[name] = source.read_bytes()
+    entries = {name: read_source(name) for name in FILES}
     entries["MANIFEST.json"] = (json.dumps({
         "version": VERSION,
         "status": "internal-source-candidate",
@@ -45,13 +58,27 @@ def build(destination):
     }, sort_keys=True, indent=2) + "\n").encode("utf-8")
 
     # Store uncompressed to remove differences between compression implementations.
-    # Opening in exclusive mode also preserves any previous candidate.
-    with zipfile.ZipFile(destination, mode="x") as archive:
-        for name, content in sorted(entries.items()):
-            info = zipfile.ZipInfo(name, (2026, 12, 25, 0, 0, 0))
-            info.create_system = 3
-            info.external_attr = 0o100644 << 16
-            archive.writestr(info, content, compress_type=zipfile.ZIP_STORED)
+    # Exclusive creation protects previous candidates; restrict access from the start.
+    destination = Path(destination)
+    created = None
+    try:
+        with open(destination, "xb", opener=lambda name, flags: os.open(name, flags, 0o600)) as stream:
+            created = os.fstat(stream.fileno())
+            with zipfile.ZipFile(stream, mode="w") as archive:
+                for name, content in sorted(entries.items()):
+                    info = zipfile.ZipInfo(name, (2026, 12, 25, 0, 0, 0))
+                    info.create_system = 3
+                    info.external_attr = 0o100644 << 16
+                    archive.writestr(info, content, compress_type=zipfile.ZIP_STORED)
+    except BaseException:
+        # Remove our incomplete candidate, not an existing or replaced destination.
+        if created is not None:
+            try:
+                if os.path.samestat(created, destination.lstat()):
+                    destination.unlink()
+            except FileNotFoundError:
+                pass
+        raise
 
 
 if __name__ == "__main__":

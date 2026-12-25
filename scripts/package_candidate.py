@@ -9,6 +9,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = "0.1.0-candidate"
+MAX_SOURCE_BYTES = 2 * 1024 * 1024
 FILES = (
     ".github/workflows/ci.yml",
     ".gitignore",
@@ -45,7 +46,12 @@ def read_source(name):
         if (not stat.S_ISREG(opened.st_mode) or opened.st_nlink != 1
                 or not os.path.samestat(before, opened)):
             raise ValueError(f"Fonte alterada durante abertura: {name}")
-        return stream.read()
+        if opened.st_size > MAX_SOURCE_BYTES:
+            raise ValueError(f"Fonte excede o limite de 2 MiB: {name}")
+        content = stream.read(MAX_SOURCE_BYTES + 1)
+        if len(content) > MAX_SOURCE_BYTES:
+            raise ValueError(f"Fonte excede o limite de 2 MiB: {name}")
+        return content
 
 
 def build(destination):

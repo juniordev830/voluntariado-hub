@@ -161,7 +161,7 @@ O domínio roda em memória e tem uma demonstração no terminal. Já existe uma
 
 ## Candidato interno reproduzível
 
-O [guia do candidato 0.1.0](docs/CANDIDATO.md) explica como gerar três ZIPs
+O empacotador exige fontes regulares sem aliases e cria o ZIP com acesso restrito em POSIX; uma falha de escrita não deixa um candidato incompleto. O [guia do candidato 0.1.0](docs/CANDIDATO.md) explica como gerar três ZIPs
 iguais, validar o manifesto, testar os exemplos e as consultas HTTP do
 código extraído e voltar à revisão anterior. Não contém binários,
 dependências ou dados pessoais e não autoriza redistribuição comercial.

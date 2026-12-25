@@ -13,7 +13,14 @@ Use Python 3 e JDK 17 para construir e testar o ZIP:
     python3 -B scripts/package_candidate.py /tmp/voluntariado-hub-0.1.0-candidate.zip
     python3 -B -m unittest discover -s tests -v
 
-Escolha um destino novo; um arquivo existente não é substituído. O ZIP usa
+Escolha um destino novo em uma pasta de trabalho confiável; um arquivo existente
+não é substituído. As fontes devem ser arquivos regulares sem links simbólicos
+ou múltiplos hard links. O empacotador compara a identidade do arquivo com o
+descritor aberto; isso reduz a inclusão acidental de aliases, mas não é um
+snapshot de uma árvore sob alterações concorrentes. O ZIP nasce com permissão de no máximo
+0600 em POSIX e, se a escrita falhar, remove o candidato incompleto sem apagar
+um destino preexistente. Em outros sistemas, os controles de acesso ainda
+dependem das permissões da pasta. O ZIP usa
 ordem fixa, data fixa, permissões consistentes e manifesto SHA-256 dos
 arquivos de origem. O verificador gera três ZIPs iguais, inclusive a partir
 do código extraído, valida o manifesto e executa os testes de domínio, a

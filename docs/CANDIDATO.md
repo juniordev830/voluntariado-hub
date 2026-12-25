@@ -15,7 +15,9 @@ Use Python 3 e JDK 17 para construir e testar o ZIP:
 
 Escolha um destino novo em uma pasta de trabalho confiável; um arquivo existente
 não é substituído. As fontes devem ser arquivos regulares sem links simbólicos
-ou múltiplos hard links. O empacotador compara a identidade do arquivo com o
+ou múltiplos hard links. Cada fonte tem limite de 2 MiB, inclusive se
+crescer entre a abertura e a leitura; a validação ocorre antes de criar
+o ZIP. O empacotador compara a identidade do arquivo com o
 descritor aberto; isso reduz a inclusão acidental de aliases, mas não é um
 snapshot de uma árvore sob alterações concorrentes. O ZIP nasce com permissão de no máximo
 0600 em POSIX e, se a escrita falhar, remove o candidato incompleto sem apagar

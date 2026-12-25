@@ -63,6 +63,42 @@ class CandidateTest(unittest.TestCase):
                         package.build(root / "candidate.zip")
             self.assertFalse((root / "candidate.zip").exists())
 
+    def test_rejects_oversized_source_before_creating_candidate(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            allowed = root / "README.md"
+            allowed.write_bytes(b"x" * (2 * 1024 * 1024 + 1))
+            output = root / "candidate.zip"
+            with patch.object(package, "ROOT", root), patch.object(package, "FILES", ("README.md",)):
+                with self.assertRaises(ValueError):
+                    package.build(output)
+                self.assertFalse(output.exists())
+                allowed.write_bytes(b"x" * (2 * 1024 * 1024))
+                package.build(output)
+            with zipfile.ZipFile(output) as archive:
+                self.assertEqual(2 * 1024 * 1024, len(archive.read("README.md")))
+
+    def test_rejects_source_growing_after_stat(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            allowed = root / "README.md"
+            allowed.write_bytes(b"small fixture")
+            output = root / "candidate.zip"
+            original_fstat = os.fstat
+
+            def append_after_stat(fd):
+                observed = original_fstat(fd)
+                if observed.st_ino == allowed.stat().st_ino:
+                    with allowed.open("ab") as writer:
+                        writer.write(b"x" * (2 * 1024 * 1024))
+                return observed
+
+            with patch.object(package, "ROOT", root), patch.object(package, "FILES", ("README.md",)):
+                with patch.object(os, "fstat", side_effect=append_after_stat):
+                    with self.assertRaises(ValueError):
+                        package.build(output)
+            self.assertFalse(output.exists())
+
     @unittest.skipUnless(os.name == "posix", "POSIX file permissions")
     def test_archive_is_private_even_with_permissive_umask(self):
         with tempfile.TemporaryDirectory() as folder:

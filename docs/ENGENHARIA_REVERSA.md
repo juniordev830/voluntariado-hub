@@ -14,7 +14,7 @@ Cadastro de turnos fictícios com controle de vagas. src/VolunteerHub.java reún
 | --- | --- | --- |
 | [src/VolunteerHub.java](../src/VolunteerHub.java) | Implementação | `VolunteerHub`, `ShiftView`, `validatedCandidates`, `selectFirstAvailable`, `enroll` |
 | [src/VolunteerHttpDemo.java](../src/VolunteerHttpDemo.java) | HTTP local de consulta | `ShiftController`, `demoHub` |
-| [scripts/package_candidate.py](../scripts/package_candidate.py) | ZIP de fontes reproduzível | `build`, `FILES` |
+| [scripts/package_candidate.py](../scripts/package_candidate.py) | ZIP de fontes reproduzível, validação de identidade e metadados antes/depois da leitura | `build`, `read_source`, `same_source`, `FILES` |
 
 ## Configuração e referências
 

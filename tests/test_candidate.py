@@ -99,6 +99,64 @@ class CandidateTest(unittest.TestCase):
                         package.build(output)
             self.assertFalse(output.exists())
 
+    def test_rejects_same_size_source_modified_during_read(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            allowed = root / "README.md"
+            allowed.write_bytes(b"original fixture")
+            previous = root / "previous.zip"
+            previous.write_bytes(b"previous")
+            output = root / "candidate.zip"
+            original_fstat = os.fstat
+            modified = False
+
+            def modify_after_open(fd):
+                nonlocal modified
+                observed = original_fstat(fd)
+                if not modified and os.path.samestat(observed, allowed.stat()):
+                    modified = True
+                    allowed.write_bytes(b"modified fixture")
+                    # Keep the original size, guarantee a detectable timestamp change.
+                    os.utime(allowed, ns=(observed.st_atime_ns, observed.st_mtime_ns + 2_000_000_000))
+                return observed
+
+            with patch.object(package, "ROOT", root), patch.object(package, "FILES", ("README.md",)):
+                with patch.object(os, "fstat", side_effect=modify_after_open):
+                    with self.assertRaises(ValueError):
+                        package.build(output)
+            self.assertTrue(modified)
+            self.assertFalse(output.exists())
+            self.assertEqual(b"previous", previous.read_bytes())
+            self.assertEqual(b"modified fixture", allowed.read_bytes())
+
+    @unittest.skipUnless(os.name == "posix", "POSIX allows replacement of an open source")
+    def test_rejects_source_replaced_while_open(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            allowed = root / "README.md"
+            allowed.write_bytes(b"original fixture")
+            replacement = root / "replacement.txt"
+            replacement.write_bytes(b"replacement fixture")
+            output = root / "candidate.zip"
+            original_fstat = os.fstat
+            replaced = False
+
+            def replace_after_open(fd):
+                nonlocal replaced
+                observed = original_fstat(fd)
+                if not replaced and os.path.samestat(observed, allowed.stat()):
+                    replaced = True
+                    replacement.replace(allowed)
+                return observed
+
+            with patch.object(package, "ROOT", root), patch.object(package, "FILES", ("README.md",)):
+                with patch.object(os, "fstat", side_effect=replace_after_open):
+                    with self.assertRaises(ValueError):
+                        package.build(output)
+            self.assertTrue(replaced)
+            self.assertFalse(output.exists())
+            self.assertEqual(b"replacement fixture", allowed.read_bytes())
+
     @unittest.skipUnless(os.name == "posix", "POSIX file permissions")
     def test_archive_is_private_even_with_permissive_umask(self):
         with tempfile.TemporaryDirectory() as folder:

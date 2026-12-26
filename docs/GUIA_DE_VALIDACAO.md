@@ -32,7 +32,7 @@ A demo HTTP tem apenas consultas e perde seu estado ao reiniciar.
 - Falha de transferência não pode perder a inscrição de origem.
 - Concorrência não deve produzir mais inscritos que a capacidade.
 - Priorização automática; cópia de listas fora do bloqueio, limite efetivo de 100 IDs e validação integral antes de inscrição.
-- [Pacote candidato](CANDIDATO.md): rejeição de aliases (hard links), ZIP privado em POSIX, limpeza após falha de escrita, ZIP determinístico, manifesto, execução Java extraída, testes HTTP e verificação do JAR Spring extraído pelo CI.
+- [Pacote candidato](CANDIDATO.md): rejeição de aliases (hard links) e fontes modificadas ou substituídas durante a leitura, ZIP privado em POSIX, limpeza após falha de escrita, ZIP determinístico, manifesto, execução Java extraída, testes HTTP e verificação do JAR Spring extraído pelo CI.
 - Filtros HTTP repetidos retornam 400, inclusive chaves percent-encoded equivalentes, sem confundir uma vírgula literal no nome da ação ou alterar vagas.
 
 ## Próximo incremento

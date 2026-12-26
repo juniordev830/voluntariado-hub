@@ -17,9 +17,14 @@ Escolha um destino novo em uma pasta de trabalho confiável; um arquivo existent
 não é substituído. As fontes devem ser arquivos regulares sem links simbólicos
 ou múltiplos hard links. Cada fonte tem limite de 2 MiB, inclusive se
 crescer entre a abertura e a leitura; a validação ocorre antes de criar
-o ZIP. O empacotador compara a identidade do arquivo com o
-descritor aberto; isso reduz a inclusão acidental de aliases, mas não é um
-snapshot de uma árvore sob alterações concorrentes. O ZIP nasce com permissão de no máximo
+o ZIP. O empacotador compara a identidade, o tamanho, os tempos de modificação
+e de mudança de metadados e o número de links antes da abertura e após a
+leitura. Também confere o caminho após a leitura: se detectar edição de mesmo
+tamanho ou substituição do caminho enquanto o descritor original está aberto,
+invalida a operação e não cria o ZIP. Isso reduz a inclusão de fontes
+inconsistentes, mas não é uma garantia atômica contra alterações concorrentes:
+monte o candidato em uma árvore estável, sem editores ou outros processos
+escrevendo, e confira o manifesto. O ZIP nasce com permissão de no máximo
 0600 em POSIX e, se a escrita falhar, remove o candidato incompleto sem apagar
 um destino preexistente. Em outros sistemas, os controles de acesso ainda
 dependem das permissões da pasta. O ZIP usa

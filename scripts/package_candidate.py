@@ -33,6 +33,14 @@ FILES = (
 )
 
 
+def same_source(before, after):
+    """Detect ordinary concurrent changes to one regular source."""
+    return (stat.S_ISREG(after.st_mode) and after.st_nlink == 1
+            and os.path.samestat(before, after)
+            and (before.st_size, before.st_mtime_ns, before.st_ctime_ns)
+            == (after.st_size, after.st_mtime_ns, after.st_ctime_ns))
+
+
 def read_source(name):
     source = ROOT / name
     before = source.lstat()
@@ -43,14 +51,20 @@ def read_source(name):
     flags |= getattr(os, "O_BINARY", 0)
     with os.fdopen(os.open(source, flags), "rb") as stream:
         opened = os.fstat(stream.fileno())
-        if (not stat.S_ISREG(opened.st_mode) or opened.st_nlink != 1
-                or not os.path.samestat(before, opened)):
+        if not same_source(before, opened):
             raise ValueError(f"Fonte alterada durante abertura: {name}")
         if opened.st_size > MAX_SOURCE_BYTES:
             raise ValueError(f"Fonte excede o limite de 2 MiB: {name}")
         content = stream.read(MAX_SOURCE_BYTES + 1)
         if len(content) > MAX_SOURCE_BYTES:
             raise ValueError(f"Fonte excede o limite de 2 MiB: {name}")
+        # A bounded read can still return inconsistent bytes if the same inode
+        # changes, or the path is replaced while its old descriptor stays open.
+        after = os.fstat(stream.fileno())
+        current = source.lstat()
+        if (len(content) != opened.st_size or not same_source(opened, after)
+                or not same_source(after, current) or source.resolve(strict=True) != source):
+            raise ValueError(f"Fonte alterada durante leitura: {name}")
         return content
 
 

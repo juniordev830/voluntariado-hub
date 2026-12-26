@@ -655,7 +655,34 @@ public final class VolunteerHubTest {
                 "Ordem e vínculo são preservados");
     }
 
+    private static void summarizesWholeCatalogWithoutIdentifyingParticipants() {
+        var hub = new VolunteerHub();
+        check(hub.capacityOverview().equals(new VolunteerHub.CapacityOverview(0, 0, 0, 0, 0)),
+                "Catalogo vazio tem totais zero");
+        hub.addShift("primeiro", "Acao A", 1);
+        hub.addShift("segundo", "Acao B", 3);
+        hub.enroll("primeiro", "fixture-a");
+        hub.enroll("segundo", "fixture-a");
+        var before = hub.listShifts();
+        var totals = hub.capacityOverview();
+        check(totals.equals(new VolunteerHub.CapacityOverview(2, 1, 4, 2, 2)),
+                "Conta inscricoes, turnos lotados e vagas em todas as acoes");
+        check(hub.listShifts().equals(before), "Consulta nao altera turnos");
+        hub.resizeShift("primeiro", 2);
+        hub.cancel("segundo", "fixture-a");
+        check(hub.capacityOverview().equals(new VolunteerHub.CapacityOverview(2, 0, 5, 1, 4)),
+                "Nova consulta reflete capacidade e cancelamento");
+        check(totals.equals(new VolunteerHub.CapacityOverview(2, 1, 4, 2, 2)),
+                "Snapshot anterior imutavel");
+        var maximum = new VolunteerHub();
+        for (int i = 0; i < 1000; i++) maximum.addShift("turno-" + i, "Acao", 10000);
+        check(maximum.capacityOverview().equals(
+                new VolunteerHub.CapacityOverview(1000, 0, 10000000, 0, 10000000)),
+                "Capacidade maxima do catalogo cabe na contagem inteira");
+    }
+
     public static void main(String[] args) throws InterruptedException {
+        summarizesWholeCatalogWithoutIdentifyingParticipants();
         renamesActionWithoutRecreatingShift();
         swapPreservesCapacityAndUpdatesBothEnrollments();
         invalidSwapKeepsTheOriginalEnrollments();

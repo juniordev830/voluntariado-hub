@@ -30,6 +30,11 @@ mapa imutável do nome da ação para seus totais, na ordem em que o primeiro
 turno de cada ação foi cadastrado. A consulta inclui turnos lotados e não
 muda se inscrições forem alteradas depois.
 
+Para observar a capacidade do catálogo inteiro sem divulgar nomes ou IDs,
+`hub.capacityOverview()` retorna um único retrato de contagens: turnos totais,
+turnos lotados, capacidade, inscrições e vagas livres. Inclui ações lotadas
+e conta inscrições, não pessoas distintas; não ocupa ou libera vagas.
+
 Para inscrever um grupo no mesmo turno, use
 `hub.enrollGroup("manha", List.of("pessoa-ficticia-1", "pessoa-ficticia-2"))`.
 Se houver ID inválido, repetido, já inscrito ou não houver vaga para todos,
@@ -59,7 +64,7 @@ flowchart TD
     end
     subgraph resposta["Visões de leitura"]
         turno("Vagas de um turno<br/>VolunteerHub.java · ShiftView")
-        acao("Totais por ação<br/>VolunteerHub.java · ActionCapacity")
+        acao("Totais por ação e gerais<br/>VolunteerHub.java · ActionCapacity / CapacityOverview")
     end
     java -->|confirma inscrição| comandos
     java -->|consulta prévia| consultas
@@ -195,6 +200,7 @@ curl 'http://127.0.0.1:8080/api/turnos/disponiveis'
 curl --get 'http://127.0.0.1:8080/api/turnos/disponiveis'   --data-urlencode 'acao=Doação de livros' --data-urlencode 'minimo=3'
 curl --get 'http://127.0.0.1:8080/api/acoes/capacidade' --data-urlencode 'acao=Doação de livros'
 curl 'http://127.0.0.1:8080/api/acoes/resumo'
+curl 'http://127.0.0.1:8080/api/turnos/capacidade'
 ```
 
 `acao` é opcional e corresponde ao nome exato após remover espaços nas pontas, inclusive
@@ -231,6 +237,13 @@ quando houver página. Só informar o limite retorna a primeira página.
 O recorte ocorre após o filtro `minimo`, sem alterar a ordem. Páginas
 além do resultado retornam uma lista vazia. Sem esses parâmetros,
 a resposta continua trazendo a lista completa.
+
+`GET /api/turnos/capacidade` retorna o total geral sem identificar ações,
+turnos ou participantes: `shifts`, `fullShifts` (turnos lotados), `capacity`,
+`enrolled` (inscrições) e `available`. Para o catálogo vazio retorna cinco
+zeros. A consulta é realizada sob o mesmo bloqueio das mutações em memória,
+não reserva vagas e não aceita filtros (HTTP 400 se informados). As outras
+consultas mantêm seus filtros e formatos.
 
 Use `GET /api/turnos/por-id/{id}` para consultar um turno que já conhece,
 mesmo que tenha ficado lotado. A resposta inclui só o resumo e as contagens;

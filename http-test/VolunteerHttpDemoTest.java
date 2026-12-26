@@ -245,6 +245,31 @@ class VolunteerHttpDemoTest {
         }
     }
 
+    @Test
+    void servesWholeCatalogTotalsOnly() throws Exception {
+        try (var app = (ServletWebServerApplicationContext) VolunteerHttpDemo.application()
+                .run("--server.port=0", "--spring.main.banner-mode=off")) {
+            var hub = app.getBean(VolunteerHub.class);
+            hub.enrollGroup("livros-tarde", List.of("fixture-a", "fixture-b"));
+            hub.enroll("horta", "fixture-a");
+            var endpoint = "http://127.0.0.1:" + app.getWebServer().getPort() + "/api/turnos/capacidade";
+            var client = HttpClient.newHttpClient();
+            var mapper = JsonMapper.builder().build();
+            var initial = send(client, endpoint, "GET");
+            assertEquals(200, initial.statusCode());
+            assertEquals(mapper.readTree("""
+                    {"shifts":3,"fullShifts":1,"capacity":12,"enrolled":3,"available":9}
+                    """), mapper.readTree(initial.body()));
+            assertEquals(400, send(client, endpoint + "?minimo=1", "GET").statusCode());
+            assertEquals(405, send(client, endpoint, "POST").statusCode());
+            assertEquals(initial.body(), send(client, endpoint, "GET").body());
+            hub.cancel("livros-tarde", "fixture-a");
+            assertEquals(mapper.readTree("""
+                    {"shifts":3,"fullShifts":0,"capacity":12,"enrolled":2,"available":10}
+                    """), mapper.readTree(send(client, endpoint, "GET").body()));
+        }
+    }
+
     private static List<String> ids(JsonNode shifts) {
         List<String> ids = new ArrayList<>();
         shifts.forEach(shift -> ids.add(shift.get("id").asString()));

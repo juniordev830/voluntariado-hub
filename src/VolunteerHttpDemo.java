@@ -119,6 +119,14 @@ public class VolunteerHttpDemo {
                     }).toList();
         }
 
+        @GetMapping("/api/turnos/capacidade")
+        VolunteerHub.CapacityOverview overview(HttpServletRequest request) {
+            if (!request.getParameterMap().isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Consulta geral não aceita filtros.");
+            }
+            return hub.capacityOverview();
+        }
+
         @GetMapping("/api/turnos/por-id/{id}")
         VolunteerHub.ShiftView byId(@PathVariable("id") String id) {
             try {

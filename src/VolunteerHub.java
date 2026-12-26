@@ -21,6 +21,7 @@ public final class VolunteerHub {
 
     public record ShiftView(String id, String action, int capacity, int enrolled, int available) {}
     public record ActionCapacity(int shifts, int capacity, int enrolled, int available) {}
+    public record CapacityOverview(int shifts, int fullShifts, int capacity, int enrolled, int available) {}
 
     private static final class Shift {
         final String id;
@@ -405,6 +406,18 @@ public final class VolunteerHub {
             }
         }
         return List.copyOf(result);
+    }
+
+    /** Count the whole catalog in one snapshot, without names or identifiers. */
+    public synchronized CapacityOverview capacityOverview() {
+        int capacity = 0, enrolled = 0, full = 0;
+        for (Shift shift : shifts.values()) {
+            int count = shift.enrolled.size();
+            capacity += shift.capacity;
+            enrolled += count;
+            if (count == shift.capacity) full++;
+        }
+        return new CapacityOverview(shifts.size(), full, capacity, enrolled, capacity - enrolled);
     }
 
     /** Returns a point-in-time count of registrations, not distinct volunteers. */

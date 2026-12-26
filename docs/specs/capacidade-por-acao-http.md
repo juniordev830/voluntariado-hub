@@ -17,3 +17,13 @@ A demonstração local oferece o mesmo total por ação que o domínio Java já 
 - Inclui ações lotadas; a contagem é de inscrições, não de pessoas distintas.
   Não retorna identificadores de turnos ou participantes.
 - Cada consulta lê um retrato do domínio sem alterar inscrições. POST não é aceito.
+
+
+## Capacidade geral sem identificadores
+
+A consulta Java `capacityOverview()` e a rota `GET /api/turnos/capacidade`
+retornam somente `shifts`, `fullShifts`, `capacity`, `enrolled` e `available`.
+O catálogo vazio produz zero em todos os campos; a contagem inclui turnos
+lotados e registra inscrições, não voluntários distintos. O resultado é um
+retrato imutável de uma única leitura sincronizada. Não altera cadastros,
+não divulga nomes ou identificadores e não aceita filtros HTTP.

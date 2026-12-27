@@ -56,7 +56,7 @@ flowchart TD
         http("Consultas GET · filtros únicos<br/>VolunteerHttpDemo.java")
     end
     subgraph nucleo["Regras da biblioteca"]
-        comandos("Comandos Java · candidatos fora do lock<br/>mutações sob bloqueio da instância")
+        comandos("Comandos Java · candidatos fora do lock<br/>mutações sob bloqueio · erros sem IDs")
         consultas("Vagas e capacidade<br/>VolunteerHub.java · consultas")
     end
     subgraph memoria["Estado por instância"]
@@ -286,3 +286,5 @@ No domínio Java, `transferGroup(origem, destino, ids)` move todas as
 inscrições ativas do grupo e retorna um retrato do turno de destino.
 Se faltar vaga, alguém não estiver na origem ou já estiver no destino,
 nenhuma inscrição é alterada. A operação não cria um endpoint HTTP.
+
+Erros de turno ausente, duplicado ou candidato repetido informam a causa sem copiar os identificadores enviados. A biblioteca não registra esses valores automaticamente; o código chamador ainda deve tratar os identificadores e os snapshots como dados potencialmente sensíveis.

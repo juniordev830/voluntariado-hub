@@ -39,3 +39,5 @@ A demo HTTP tem apenas consultas e perde seu estado ao reiniciar.
 ## Próximo incremento
 
 Definir persistência, recuperação de falhas e autorização antes de aceitar informações pessoais de voluntários. Não armazenar nomes, telefones ou documentos reais em testes públicos.
+
+A regressão de privacidade verifica erros de turno duplicado, ausente e candidato repetido, inclusive na transferência. As mensagens não reproduzem identificadores e os snapshots e inscrições permanecem inalterados após falhas.

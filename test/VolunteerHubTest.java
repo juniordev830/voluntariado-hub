@@ -701,7 +701,34 @@ public final class VolunteerHubTest {
                 "Capacidade maxima do catalogo cabe na contagem inteira");
     }
 
+    private static void diagnosticsDoNotEchoIdentifiers() {
+        var hub = new VolunteerHub();
+        String existing = "fixture-private-shift";
+        String absent = "fixture-private-absent";
+        String volunteer = "fixture-private-volunteer";
+        hub.addShift(existing, "Acao ficticia", 2);
+        hub.enroll(existing, volunteer);
+        var before = hub.listShifts();
+        List<Runnable> invalid = List.of(
+                () -> hub.addShift(existing, "Acao ficticia", 2),
+                () -> hub.enroll(absent, volunteer),
+                () -> hub.previewFirstAvailable(List.of(existing, existing), volunteer),
+                () -> hub.transfer(existing, absent, volunteer));
+        for (Runnable command : invalid) {
+            try {
+                command.run();
+                throw new AssertionError("Expected a validation error");
+            } catch (IllegalArgumentException error) {
+                check(!error.getMessage().contains("fixture-private"),
+                    "Diagnostic must not echo identifiers");
+            }
+            check(hub.listShifts().equals(before), "Rejected command cannot change shifts");
+        }
+        check(hub.shiftsForVolunteer(volunteer).equals(before), "Enrollment preserved");
+    }
+
     public static void main(String[] args) throws InterruptedException {
+        diagnosticsDoNotEchoIdentifiers();
         summarizesWholeCatalogWithoutIdentifyingParticipants();
         renamesActionWithoutRecreatingShift();
         swapPreservesCapacityAndUpdatesBothEnrollments();

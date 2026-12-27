@@ -86,7 +86,7 @@ public final class VolunteerHub {
         id = token(id, "turno");
         validateCapacity(capacity);
         if (shifts.containsKey(id)) {
-            throw new IllegalArgumentException("Turno duplicado: " + id);
+            throw new IllegalArgumentException("Turno duplicado");
         }
         if (shifts.size() >= 1000) {
             throw new IllegalStateException("Limite de 1000 turnos atingido");
@@ -98,7 +98,7 @@ public final class VolunteerHub {
 
     private Shift requireShift(String id) {
         Shift shift = shifts.get(token(id, "turno"));
-        if (shift == null) throw new IllegalArgumentException("Turno nao encontrado: " + id);
+        if (shift == null) throw new IllegalArgumentException("Turno nao encontrado");
         return shift;
     }
 
@@ -315,7 +315,7 @@ public final class VolunteerHub {
                 throw new IllegalArgumentException("Informe de 1 a 100 turnos candidatos");
             }
             if (!uniqueIds.add(token(id, "turno"))) {
-                throw new IllegalArgumentException("Turno candidato repetido: " + id);
+                throw new IllegalArgumentException("Turno candidato repetido");
             }
         }
         if (uniqueIds.isEmpty()) {

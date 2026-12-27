@@ -14,7 +14,7 @@ Primeiro MVP **Java 17** de cadastro de turnos e inscrições de voluntários fi
 - Trocar duas inscrições ativas entre turnos, mesmo lotados: `hub.swapEnrollments("manha", "p1", "tarde", "p2")`. A troca não altera a capacidade e só ocorre inteira. Se faltar uma inscrição de origem ou houver duplicidade no destino, nenhuma das duas muda.
 - Consultar vagas livres e inscrições por turno.
 - Listar turnos com pelo menos o número desejado de vagas livres: `hub.listAvailableShifts(2)` devolve uma lista imutável na ordem de cadastro. Consultar não reserva vagas. Use `hub.listAvailableShifts("Mutirão", 2)` para limitar a consulta ao nome da ação; espaços nas pontas são ignorados e grafias Unicode equivalentes são agrupadas.
-- Nomes de ações com Unicode incompleto são rejeitados antes do cadastro, para não trocar caracteres ao exibir os turnos. Acentos e emojis válidos são preservados.
+- Nomes de ações com Unicode incompleto, separadores de linha/parágrafo ou controles bidirecionais explícitos são rejeitados antes do cadastro, para não trocar caracteres ao exibir os turnos. Acentos e emojis válidos são preservados.
 - Corrigir a ação vinculada a um turno com `hub.renameAction("manha", "Distribuição")`. O turno mantém o ID, as vagas e as inscrições; as consultas passam a agrupá-lo pela nova ação. A demonstração HTTP continua somente para consulta.
 - Ajustar a capacidade de um turno com `hub.resizeShift("manha", 4)` sem cancelar inscrições. Se o novo limite for menor que o total de inscritos, a operação é rejeitada sem mudar o turno.
 - Consultar todos os turnos vinculados a um identificador de voluntário com `shiftsForVolunteer(String)`; resultado imutável na ordem de cadastro, atualizado após cancelamentos e transferências.
@@ -68,7 +68,7 @@ flowchart TD
     end
     java -->|confirma inscrição| comandos
     java -->|consulta prévia| consultas
-    http -->|valida filtros e consulta| consultas
+    http -->|valida filtros e nomes de ação| consultas
     comandos -->|valida e altera| turnos
     consultas -->|lê sem reservar| turnos
     consultas -->|retorna vagas| turno
@@ -181,7 +181,7 @@ dependências ou dados pessoais e não autoriza redistribuição comercial.
 
 Confira o [roteiro de validação e próximos incrementos](docs/GUIA_DE_VALIDACAO.md) para revisar a implementação e os critérios de qualidade antes de mudanças futuras.
 
-Nomes de ações rejeitam caracteres de controle (incluindo quebras de linha e escapes ANSI), sem impedir acentos em português. O catálogo em memória aceita no máximo 1.000 turnos; ao atingir o limite, um novo cadastro falha sem modificar os turnos existentes.
+Cadastro, correção e consultas por ação rejeitam caracteres de controle (incluindo quebras de linha, escapes ANSI, separadores de linha/parágrafo Unicode e controles bidirecionais explícitos), sem impedir acentos em português, escrita natural em outros idiomas ou emojis unidos por ZWJ. O catálogo em memória aceita no máximo 1.000 turnos; ao atingir o limite, um novo cadastro falha sem modificar os turnos existentes.
 
 ## Código e roteiro de estudo
 

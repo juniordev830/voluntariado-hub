@@ -278,6 +278,26 @@ public final class VolunteerHubTest {
             "Descricao com acentos e espaços deve ser normalizada");
     }
 
+    private static void rejectsUnicodeLineAndDirectionControlsInAllActionPaths() {
+        var hub = new VolunteerHub();
+        var initial = hub.addShift("fixture", "Ação fictícia 👩‍💻", 3);
+        hub.enroll("fixture", "fixture-participant");
+        var before = hub.getShift("fixture");
+        var summary = hub.capacityByAction();
+        for (char unit : new char[] {0x061C, 0x200E, 0x200F, 0x2028, 0x2029}) {
+            for (String name : List.of(unit + "Ação", "Ação" + unit + "fictícia", "Ação" + unit)) {
+                fails(IllegalArgumentException.class, () -> hub.addShift("outro", name, 1));
+                fails(IllegalArgumentException.class, () -> hub.renameAction("fixture", name));
+                fails(IllegalArgumentException.class, () -> hub.capacityForAction(name));
+                fails(IllegalArgumentException.class, () -> hub.listAvailableShifts(name, 1));
+                check(hub.listShifts().equals(List.of(before)), "Entrada insegura não altera o turno");
+                check(hub.capacityByAction().equals(summary), "Entrada insegura não altera totais");
+            }
+        }
+        check(hub.getShift("fixture").action().equals(initial.action()), "Emoji com joiner preservado");
+        check(hub.capacityForAction(initial.action()).available() == 2, "Consulta válida preservada");
+    }
+
     private static void respectsShiftCountLimit() {
         VolunteerHub hub = new VolunteerHub();
         for (int index = 0; index < 1000; index++) {
@@ -702,6 +722,7 @@ public final class VolunteerHubTest {
         capacityAdjustmentPreservesEnrollments();
         invalidInputs();
         rejectsUnsafeActionNames();
+        rejectsUnicodeLineAndDirectionControlsInAllActionPaths();
         invalidUnicodeDoesNotCreateShift();
         respectsShiftCountLimit();
         concurrentEnrollment();

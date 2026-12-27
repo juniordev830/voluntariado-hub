@@ -43,7 +43,8 @@ class VolunteerHttpDemoTest {
             assertEquals(200, empty.statusCode());
             assertEquals(List.of(), ids(json.readTree(empty.body())));
             for (var query : List.of("?minimo=0", "?minimo=-1", "?minimo=10001", "?minimo=2147483648",
-                    "?minimo=texto", "?minimo=", "?minimo=%20", "?minimo=1&minimo=2", "?acao=%20")) {
+                    "?minimo=texto", "?minimo=", "?minimo=%20", "?minimo=1&minimo=2", "?acao=%20",
+                    "?acao=Acao%E2%80%A8Falsa", "?acao=%E2%80%8FNome")) {
                 assertEquals(400, send(client, base + query, "GET").statusCode());
             }
             assertEquals(405, send(client, base, "POST").statusCode());
@@ -83,6 +84,8 @@ class VolunteerHttpDemoTest {
             assertEquals(400, send(client, endpoint, "GET").statusCode());
             assertEquals(400, send(client, endpoint + "?acao=%20", "GET").statusCode());
             assertEquals(400, send(client, endpoint + "?acao=%C2%A0%E2%80%AF", "GET").statusCode());
+            assertEquals(400, send(client, endpoint + "?acao=Acao%E2%80%A9Falsa", "GET").statusCode());
+            assertEquals(400, send(client, endpoint + "?acao=Nome%D8%9C", "GET").statusCode());
             assertEquals(405, send(client, matching, "POST").statusCode());
             assertEquals(response.body(), send(client, matching, "GET").body());
         }

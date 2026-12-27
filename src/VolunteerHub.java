@@ -73,12 +73,13 @@ public final class VolunteerHub {
     }
 
     // Format characters can be part of legitimate writing (e.g. ZWNJ)
-    // or emoji (ZWJ). Refuse only names with no other label content.
+    // or emoji (ZWJ), and combining marks can accompany a base character.
+    // Refuse only names with no other label content.
     private static boolean isNonLabelCodePoint(int cp) {
+        int type = Character.getType(cp);
         return Character.isWhitespace(cp) || Character.isSpaceChar(cp) ||
-                Character.getType(cp) == Character.FORMAT ||
-                cp == 0x034F || (cp >= 0xFE00 && cp <= 0xFE0F) ||
-                (cp >= 0xE0100 && cp <= 0xE01EF);
+                type == Character.FORMAT || type == Character.NON_SPACING_MARK ||
+                type == Character.COMBINING_SPACING_MARK || type == Character.ENCLOSING_MARK;
     }
 
     private static String actionKey(String name) {

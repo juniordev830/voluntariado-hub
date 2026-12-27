@@ -750,8 +750,30 @@ public final class VolunteerHubTest {
         }
     }
 
+    private static void combiningMarksNeedActionLabelContent() {
+        var hub = new VolunteerHub();
+        hub.addShift("fixture", "Mutirao", 3);
+        hub.enroll("fixture", "voluntario-ficticio");
+        var before = hub.listShifts();
+        // Detached combining marks, spacing marks and enclosing marks are not
+        // meaningful action labels on their own.
+        for (String name : List.of("\u0301", "\u20DD", "\u0903",
+                "\u0301\u200D\u20DD", "\uD834\uDD65")) {
+            fails(IllegalArgumentException.class, () -> hub.addShift("new", name, 1));
+            fails(IllegalArgumentException.class, () -> hub.renameAction("fixture", name));
+            fails(IllegalArgumentException.class, () -> hub.capacityForAction(name));
+            fails(IllegalArgumentException.class, () -> hub.listAvailableShifts(name, 1));
+            check(hub.listShifts().equals(before), "Nome sem base preserva cadastro e inscricoes");
+        }
+        for (String name : List.of("A\u0301", "क\u0903", "A\u20DD", "Equipe 👩‍💻")) {
+            check(hub.renameAction("fixture", name).action().equals(name), "Marca acompanhada de base preservada");
+            check(hub.capacityForAction(name).enrolled() == 1, "Consulta preserva inscricao");
+        }
+    }
+
     public static void main(String[] args) throws InterruptedException {
         rejectsInvisibleOnlyActionNames();
+        combiningMarksNeedActionLabelContent();
         diagnosticsDoNotEchoIdentifiers();
         summarizesWholeCatalogWithoutIdentifyingParticipants();
         renamesActionWithoutRecreatingShift();

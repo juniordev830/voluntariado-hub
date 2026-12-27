@@ -727,7 +727,31 @@ public final class VolunteerHubTest {
         check(hub.shiftsForVolunteer(volunteer).equals(before), "Enrollment preserved");
     }
 
+    private static void rejectsInvisibleOnlyActionNames() {
+        var hub = new VolunteerHub();
+        hub.addShift("fixture", "Acao ficticia", 3);
+        hub.enroll("fixture", "voluntario-ficticio");
+        var before = hub.listShifts();
+        // Format-only strings do not provide a visible action label.
+        for (String name : List.of("\u200B", "\u200D", "\uFEFF", " \u200C\u00AD\u00A0",
+                "\uFE0F", "\uDB40\uDD00", "\u034F")) {
+            fails(IllegalArgumentException.class, () -> hub.addShift("new", name, 1));
+            fails(IllegalArgumentException.class, () -> hub.renameAction("fixture", name));
+            fails(IllegalArgumentException.class, () -> hub.capacityForAction(name));
+            fails(IllegalArgumentException.class, () -> hub.listAvailableShifts(name, 1));
+            check(hub.listShifts().equals(before), "Nome sem rotulo preserva turnos e inscritos");
+        }
+        for (String name : List.of("Acao \u200D visivel", "مبادرة \u200C محلية", "Equipe 👩‍💻",
+                "Mutira\u0303o", "Acao ✈️")) {
+            var renamed = hub.renameAction("fixture", name);
+            check(renamed.action().equals(name) && renamed.enrolled() == 1,
+                    "Rotulo com caracteres visiveis e uniao Unicode permanece valido");
+            check(hub.capacityForAction(name).enrolled() == 1, "Consulta preserva acao valida");
+        }
+    }
+
     public static void main(String[] args) throws InterruptedException {
+        rejectsInvisibleOnlyActionNames();
         diagnosticsDoNotEchoIdentifiers();
         summarizesWholeCatalogWithoutIdentifyingParticipants();
         renamesActionWithoutRecreatingShift();

@@ -65,7 +65,20 @@ public final class VolunteerHub {
         while (first < last && isActionEdgeSpace(value.charAt(first))) first++;
         while (last > first && isActionEdgeSpace(value.charAt(last - 1))) last--;
         if (first == last) throw new IllegalArgumentException("Nome da acao invalido");
-        return value.substring(first, last);
+        String name = value.substring(first, last);
+        if (name.codePoints().allMatch(VolunteerHub::isNonLabelCodePoint)) {
+            throw new IllegalArgumentException("Nome da acao invalido");
+        }
+        return name;
+    }
+
+    // Format characters can be part of legitimate writing (e.g. ZWNJ)
+    // or emoji (ZWJ). Refuse only names with no other label content.
+    private static boolean isNonLabelCodePoint(int cp) {
+        return Character.isWhitespace(cp) || Character.isSpaceChar(cp) ||
+                Character.getType(cp) == Character.FORMAT ||
+                cp == 0x034F || (cp >= 0xFE00 && cp <= 0xFE0F) ||
+                (cp >= 0xE0100 && cp <= 0xE01EF);
     }
 
     private static String actionKey(String name) {

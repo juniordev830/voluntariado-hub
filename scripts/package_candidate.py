@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import stat
+import tempfile
 from pathlib import Path
 import zipfile
 
@@ -37,8 +38,8 @@ def same_source(before, after):
     """Detect ordinary concurrent changes to one regular source."""
     return (stat.S_ISREG(after.st_mode) and after.st_nlink == 1
             and os.path.samestat(before, after)
-            and (before.st_size, before.st_mtime_ns, before.st_ctime_ns)
-            == (after.st_size, after.st_mtime_ns, after.st_ctime_ns))
+            and (before.st_mode, before.st_size, before.st_mtime_ns, before.st_ctime_ns)
+            == (after.st_mode, after.st_size, after.st_mtime_ns, after.st_ctime_ns))
 
 
 def read_source(name):
@@ -65,11 +66,29 @@ def read_source(name):
         if (len(content) != opened.st_size or not same_source(opened, after)
                 or not same_source(after, current) or source.resolve(strict=True) != source):
             raise ValueError(f"Fonte alterada durante leitura: {name}")
-        return content
+        return content, after
+
+
+def verify_sources(collected):
+    for name, expected in collected.items():
+        source = ROOT / name
+        try:
+            current = source.lstat()
+            if (source.resolve(strict=True) != source
+                    or not same_source(expected, current)):
+                raise ValueError(f"Fonte alterada antes da publicação: {name}")
+        except (OSError, RuntimeError):
+            raise ValueError(f"Fonte alterada antes da publicação: {name}") from None
 
 
 def build(destination):
-    entries = {name: read_source(name) for name in FILES}
+    entries = {}
+    collected = {}
+    for name in FILES:
+        entries[name], collected[name] = read_source(name)
+    # A source can change after its own verified read while a later source
+    # is collected. Recheck the entire set before creating the ZIP.
+    verify_sources(collected)
     entries["MANIFEST.json"] = (json.dumps({
         "version": VERSION,
         "status": "internal-source-candidate",
@@ -77,28 +96,34 @@ def build(destination):
                    for name, content in entries.items()},
     }, sort_keys=True, indent=2) + "\n").encode("utf-8")
 
-    # Store uncompressed to remove differences between compression implementations.
-    # Exclusive creation protects previous candidates; restrict access from the start.
+    # Store uncompressed for reproducibility; expose only a complete validated ZIP.
+    # A same-directory hard link is exclusive, so an existing destination survives.
     destination = Path(destination)
-    created = None
+    temporary = None
     try:
-        with open(destination, "xb", opener=lambda name, flags: os.open(name, flags, 0o600)) as stream:
-            created = os.fstat(stream.fileno())
+        with tempfile.NamedTemporaryFile(mode="w+b", dir=destination.parent,
+                                         prefix=".candidate-", suffix=".tmp",
+                                         delete=False) as stream:
+            temporary = Path(stream.name)
             with zipfile.ZipFile(stream, mode="w") as archive:
                 for name, content in sorted(entries.items()):
                     info = zipfile.ZipInfo(name, (2026, 12, 25, 0, 0, 0))
                     info.create_system = 3
                     info.external_attr = 0o100644 << 16
                     archive.writestr(info, content, compress_type=zipfile.ZIP_STORED)
-    except BaseException:
-        # Remove our incomplete candidate, not an existing or replaced destination.
-        if created is not None:
-            try:
-                if os.path.samestat(created, destination.lstat()):
-                    destination.unlink()
-            except FileNotFoundError:
-                pass
-        raise
+            stream.flush()
+            os.fsync(stream.fileno())
+            stream.seek(0)
+            with zipfile.ZipFile(stream, mode="r") as archive:
+                if archive.namelist() != sorted(entries) or archive.testzip() is not None:
+                    raise ValueError("ZIP temporário inválido")
+            verify_sources(collected)
+            if not same_source(os.fstat(stream.fileno()), temporary.lstat()):
+                raise ValueError("ZIP temporário alterado")
+        os.link(temporary, destination)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

@@ -16,6 +16,7 @@ Primeiro MVP **Java 17** de cadastro de turnos e inscrições de voluntários fi
 - Listar turnos com pelo menos o número desejado de vagas livres: `hub.listAvailableShifts(2)` devolve uma lista imutável na ordem de cadastro. Consultar não reserva vagas. Use `hub.listAvailableShifts("Mutirão", 2)` para limitar a consulta ao nome da ação; espaços nas pontas são ignorados e grafias Unicode equivalentes são agrupadas.
 - Nomes de ações com Unicode incompleto, separadores de linha/parágrafo ou controles bidirecionais explícitos são rejeitados antes do cadastro, para não trocar caracteres ao exibir os turnos. Nomes compostos apenas por espaços, caracteres de formatação ou marcas combinantes isoladas (inclusive CGJ e seletores de variação) também são recusados. Marcas de acento, espaçamento ou envolvimento acompanhadas por caracteres de base permanecem válidas. Acentos, escrita com ZWNJ e emojis com ZWJ válidos são preservados quando há conteúdo de rótulo. Essa regra não garante uma aparência idêntica em todas as fontes.
 - Corrigir a ação vinculada a um turno com `hub.renameAction("manha", "Distribuição")`. O turno mantém o ID, as vagas e as inscrições; as consultas passam a agrupá-lo pela nova ação. A demonstração HTTP continua somente para consulta.
+- Ajustar várias capacidades numa única operação Java: `hub.resizeShifts(List.of(new VolunteerHub.CapacityChange("manha", 4), new VolunteerHub.CapacityChange("tarde", 6)))`. O lote admite 1 a 1000 turnos distintos; nenhum é alterado se outro não existir, tiver limite inválido ou ficar abaixo das inscrições atuais. Retorna visões imutáveis na ordem informada, sem cancelar inscrições. Não há persistência nem rota HTTP de escrita.
 - Ajustar a capacidade de um turno com `hub.resizeShift("manha", 4)` sem cancelar inscrições. Se o novo limite for menor que o total de inscritos, a operação é rejeitada sem mudar o turno.
 - Consultar todos os turnos vinculados a um identificador de voluntário com `shiftsForVolunteer(String)`; resultado imutável na ordem de cadastro, atualizado após cancelamentos e transferências.
 - Inscrever automaticamente no primeiro turno com vagas em uma lista de prioridades; valida todos os candidatos antes de alterar qualquer inscrição.
@@ -35,11 +36,27 @@ Para observar a capacidade do catálogo inteiro sem divulgar nomes ou IDs,
 turnos lotados, capacidade, inscrições e vagas livres. Inclui ações lotadas
 e conta inscrições, não pessoas distintas; não ocupa ou libera vagas.
 
+Para planejar grupos de tamanho fixo sem escolher participantes ou turnos,
+`hub.groupAvailability(3)` conta turnos que comportam pelo menos três vagas,
+turnos que não comportam, grupos inteiros teoricamente possíveis e vagas
+residuais (soma dos restos da divisão em cada turno). Não reúne vagas de
+turnos diferentes para formar um grupo, não reserva nada e não garante
+disponibilidade futura. Aceita tamanhos de 1 a 10.000; catálogo vazio retorna zeros.
+
 Para inscrever um grupo no mesmo turno, use
 `hub.enrollGroup("manha", List.of("pessoa-ficticia-1", "pessoa-ficticia-2"))`.
 Se houver ID inválido, repetido, já inscrito ou não houver vaga para todos,
 ninguém do grupo é inscrito. A API aceita de 1 a 10.000 IDs.
 Veja os [critérios](docs/specs/inscricao-em-grupo.md).
+
+Para manter um grupo unido e selecionar um turno por prioridade, use
+`hub.previewGroupFirstAvailable(List.of("manha", "tarde"), grupo)`
+para consultar e `hub.enrollGroupFirstAvailable(List.of("manha", "tarde"), grupo)`
+para confirmar. Todos os candidatos precisam existir e nenhum membro pode já
+estar inscrito em qualquer candidato. O primeiro turno com vagas suficientes
+para **todo** o grupo é escolhido; a confirmação recalcula a disponibilidade
+sob o mesmo bloqueio da inscrição e não divide a equipe. Limites: 100 turnos
+distintos e 10.000 voluntários distintos; a prévia não reserva vagas.
 
 Para cancelar inscrições de um grupo no mesmo turno, use
 `hub.cancelGroup("manha", List.of("pessoa-ficticia-1", "pessoa-ficticia-2"))`.
@@ -52,7 +69,7 @@ Inscrições dos mesmos voluntários em outros turnos não são alteradas.
 ```mermaid
 flowchart TD
     subgraph entradas["Interfaces"]
-        java("Prévia e confirmação Java<br/>examples/PreviaDeInscricao.java")
+        java("Prévia e confirmação individual/grupo Java<br/>examples/PreviaDeInscricao.java")
         http("Consultas GET · filtros únicos e rótulos válidos<br/>VolunteerHttpDemo.java")
     end
     subgraph nucleo["Regras da biblioteca"]
@@ -64,15 +81,23 @@ flowchart TD
     end
     subgraph resposta["Visões de leitura"]
         turno("Vagas de um turno<br/>VolunteerHub.java · ShiftView")
-        acao("Totais por ação e gerais<br/>VolunteerHub.java · ActionCapacity / CapacityOverview")
+        acao("Totais por ação e gerais<br/>VolunteerHub.java · ActionCapacity / CapacityOverview / GroupAvailability")
     end
-    java -->|confirma inscrição| comandos
+    java -->|confirma inscrição ou ajusta capacidades em lote| comandos
     java -->|consulta prévia| consultas
     http -->|valida filtros e nomes de ação| consultas
-    comandos -->|valida e altera| turnos
+    comandos -->|valida lote inteiro e altera| turnos
     consultas -->|lê sem reservar| turnos
     consultas -->|retorna vagas| turno
-    consultas -->|soma capacidades| acao
+    consultas -->|soma capacidades e grupos teóricos| acao
+
+    subgraph candidato["Candidato interno de fontes"]
+        fontes("Lista de fontes autorizadas")
+        coleta("Leitura limitada, rechecagem e ZIP temporário<br/>scripts/package_candidate.py")
+        zip("ZIP reproduzível + manifesto SHA-256")
+        fontes -->|valida e coleta| coleta
+        coleta -->|cria se estáveis| zip
+    end
 
     classDef entrada fill:#DCECFB,stroke:#587B9A,color:#172C42
     classDef regra fill:#DDF2E6,stroke:#498467,color:#193B2C
@@ -81,15 +106,19 @@ flowchart TD
     class java,http entrada
     class comandos,consultas regra
     class turnos estado
-    class turno,acao saida
+    class turno,acao,zip saida
+    class fontes estado
+    class coleta regra
     style entradas fill:#F0F7FD,stroke:#587B9A,color:#172C42,rx:12,ry:12
     style nucleo fill:#EFF8F2,stroke:#498467,color:#193B2C,rx:12,ry:12
     style memoria fill:#FFF4E8,stroke:#A07146,color:#462D1A,rx:12,ry:12
     style resposta fill:#FDF1F5,stroke:#9B6280,color:#43243A,rx:12,ry:12
+    style candidato fill:#EFF8F2,stroke:#498467,color:#193B2C,rx:12,ry:12
 ```
 
 Fontes do mapa: [exemplo Java](examples/PreviaDeInscricao.java),
-[regras e modelos](src/VolunteerHub.java) e [demo HTTP](src/VolunteerHttpDemo.java).
+[regras e modelos](src/VolunteerHub.java), [demo HTTP](src/VolunteerHttpDemo.java) e
+[empacotador](scripts/package_candidate.py).
 
 O [domínio Java](src/VolunteerHub.java) guarda os turnos em memória por
 instância e valida capacidade e duplicidade nas alterações. Prévia não
@@ -169,9 +198,14 @@ O domínio roda em memória e tem uma demonstração no terminal. Já existe uma
 O empacotador exige fontes regulares sem aliases e limita cada fonte a 2 MiB.
 Se detectar mudanças de tamanho, identidade ou metadados durante a leitura
 (inclusive uma edição de mesmo tamanho com alteração de metadados), rejeita o
-candidato antes de criar o ZIP. Execute em uma árvore estável: essa verificação
-por arquivo não substitui um snapshot de toda a árvore. O ZIP nasce com acesso
-restrito em POSIX; uma falha de escrita não deixa um candidato incompleto.
+candidato antes de criar o ZIP. Após coletar todas as fontes, revalida cada
+caminho e seus metadados para recusar também mudanças detectáveis nas fontes
+anteriormente lidas. Execute em uma árvore estável: a rechecagem do conjunto
+não substitui um snapshot atômico de toda a árvore. O ZIP temporário nasce com acesso
+restrito em POSIX; a lista e o CRC são conferidos e o conjunto é revalidado novamente
+antes da publicação exclusiva por hard link. Uma falha de escrita não expõe o
+candidato incompleto. O destino deve estar em um sistema de arquivos com suporte
+a hard links e em uma pasta confiável.
 O [guia do candidato 0.1.0](docs/CANDIDATO.md) explica como gerar três ZIPs
 iguais, validar o manifesto, testar os exemplos e as consultas HTTP do
 código extraído e voltar à revisão anterior. Não contém binários,

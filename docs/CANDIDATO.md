@@ -18,16 +18,23 @@ não é substituído. As fontes devem ser arquivos regulares sem links simbólic
 ou múltiplos hard links. Cada fonte tem limite de 2 MiB, inclusive se
 crescer entre a abertura e a leitura; a validação ocorre antes de criar
 o ZIP. O empacotador compara a identidade, o tamanho, os tempos de modificação
-e de mudança de metadados e o número de links antes da abertura e após a
+e de mudança de metadados, o modo e o número de links antes da abertura e após a
 leitura. Também confere o caminho após a leitura: se detectar edição de mesmo
 tamanho ou substituição do caminho enquanto o descritor original está aberto,
-invalida a operação e não cria o ZIP. Isso reduz a inclusão de fontes
+invalida a operação e não cria o ZIP. Antes de montar o ZIP temporário,
+confere novamente todas as fontes coletadas, recusando uma fonte já lida
+que foi modificada ou substituída durante a coleta seguinte. Os testes
+provocam essas condições com arquivos fictícios e preservam versões externas
+e candidatos anteriores. Isso reduz a inclusão de fontes
 inconsistentes, mas não é uma garantia atômica contra alterações concorrentes:
 monte o candidato em uma árvore estável, sem editores ou outros processos
-escrevendo, e confira o manifesto. O ZIP nasce com permissão de no máximo
-0600 em POSIX e, se a escrita falhar, remove o candidato incompleto sem apagar
-um destino preexistente. Em outros sistemas, os controles de acesso ainda
-dependem das permissões da pasta. O ZIP usa
+escrevendo, e confira o manifesto. O ZIP temporário nasce com permissão de no máximo
+0600 em POSIX; o empacotador sincroniza a escrita, confere a lista de membros
+e o CRC, revalida as fontes e publica apenas o ZIP completo por hard link exclusivo.
+Se houver falha, remove o temporário sem apagar um destino preexistente.
+O destino deve permitir hard links na mesma pasta; não há fallback que exponha
+um arquivo parcial. Os controles de acesso e proteção contra mudanças hostis
+na pasta dependem do ambiente. O ZIP usa
 ordem fixa, data fixa, permissões consistentes e manifesto SHA-256 dos
 arquivos de origem. O verificador gera três ZIPs iguais, inclusive a partir
 do código extraído, valida o manifesto e executa os testes de domínio, a

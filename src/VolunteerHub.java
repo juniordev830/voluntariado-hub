@@ -19,9 +19,13 @@ public final class VolunteerHub {
     private static final int MAX_CAPACITY = 10000;
     private static final ActionCapacity EMPTY_CAPACITY = new ActionCapacity(0, 0, 0, 0);
 
+    public record CapacityChange(String shiftId, int capacity) {}
     public record ShiftView(String id, String action, int capacity, int enrolled, int available) {}
     public record ActionCapacity(int shifts, int capacity, int enrolled, int available) {}
     public record CapacityOverview(int shifts, int fullShifts, int capacity, int enrolled, int available) {}
+
+    public record GroupAvailability(int groupSize, int shifts, int fittingShifts,
+        int nonFittingShifts, int possibleGroups, int residualPlaces) {}
 
     private static final class Shift {
         final String id;
@@ -125,6 +129,40 @@ public final class VolunteerHub {
         }
         shift.capacity = capacity;
         return shift.snapshot();
+    }
+
+    /** Adjusts every listed capacity atomically, preserving existing enrollments. */
+    public List<ShiftView> resizeShifts(List<CapacityChange> changes) {
+        if (changes == null) throw new IllegalArgumentException("Alteracoes obrigatorias");
+        // Validate and copy caller-owned iteration before locking the hub.
+        Map<String, Integer> requested = new LinkedHashMap<>();
+        for (CapacityChange change : changes) {
+            if (change == null || requested.size() >= 1000) {
+                throw new IllegalArgumentException("Informe de 1 a 1000 alteracoes");
+            }
+            String id = token(change.shiftId(), "turno");
+            validateCapacity(change.capacity());
+            if (requested.putIfAbsent(id, change.capacity()) != null) {
+                throw new IllegalArgumentException("Turno repetido no lote");
+            }
+        }
+        if (requested.isEmpty()) throw new IllegalArgumentException("Alteracoes obrigatorias");
+        synchronized (this) {
+            List<Shift> targets = new ArrayList<>(requested.size());
+            for (var entry : requested.entrySet()) {
+                Shift shift = requireShift(entry.getKey());
+                if (entry.getValue() < shift.enrolled.size()) {
+                    throw new IllegalStateException("Capacidade menor que o total de inscritos");
+                }
+                targets.add(shift);
+            }
+            List<ShiftView> result = new ArrayList<>(targets.size());
+            for (Shift shift : targets) {
+                shift.capacity = requested.get(shift.id);
+                result.add(shift.snapshot());
+            }
+            return List.copyOf(result);
+        }
     }
 
     /** Corrects the action while keeping the shift's identity and enrollments. */
@@ -303,7 +341,7 @@ public final class VolunteerHub {
         String volunteer = token(volunteerId, "voluntario");
         List<String> ids = validatedCandidates(candidateShiftIds);
         synchronized (this) {
-            return selectFirstAvailable(ids, volunteer).snapshot();
+            return selectFirstAvailable(ids, Set.of(volunteer)).snapshot();
         }
     }
 
@@ -311,8 +349,28 @@ public final class VolunteerHub {
         String volunteer = token(volunteerId, "voluntario");
         List<String> ids = validatedCandidates(candidateShiftIds);
         synchronized (this) {
-            Shift selected = selectFirstAvailable(ids, volunteer);
+            Shift selected = selectFirstAvailable(ids, Set.of(volunteer));
             selected.enrolled.add(volunteer);
+            return selected.snapshot();
+        }
+    }
+
+    /** Previews the first candidate that can accommodate the entire group, without reserving. */
+    public ShiftView previewGroupFirstAvailable(List<String> candidateShiftIds, Iterable<String> volunteerIds) {
+        List<String> ids = validatedCandidates(candidateShiftIds);
+        Set<String> group = validatedGroup(volunteerIds);
+        synchronized (this) {
+            return selectFirstAvailable(ids, group).snapshot();
+        }
+    }
+
+    /** Enrolls the entire group in the first eligible shift or changes nothing. */
+    public ShiftView enrollGroupFirstAvailable(List<String> candidateShiftIds, Iterable<String> volunteerIds) {
+        List<String> ids = validatedCandidates(candidateShiftIds);
+        Set<String> group = validatedGroup(volunteerIds);
+        synchronized (this) {
+            Shift selected = selectFirstAvailable(ids, group);
+            selected.enrolled.addAll(group);
             return selected.snapshot();
         }
     }
@@ -342,20 +400,20 @@ public final class VolunteerHub {
      * Resolves the eligible shift using a private copy of candidate IDs and
      * the current hub state, under the same lock as enrollment.
      */
-    private Shift selectFirstAvailable(List<String> candidateShiftIds, String volunteerId) {
+    private Shift selectFirstAvailable(List<String> candidateShiftIds, Set<String> volunteers) {
         List<Shift> candidates = new ArrayList<>(candidateShiftIds.size());
         for (String id : candidateShiftIds) {
             candidates.add(requireShift(id));
         }
 
         for (Shift shift : candidates) {
-            if (shift.enrolled.contains(volunteerId)) {
+            if (!Collections.disjoint(shift.enrolled, volunteers)) {
                 throw new IllegalStateException("Voluntario ja inscrito em turno candidato");
             }
         }
 
         for (Shift shift : candidates) {
-            if (shift.enrolled.size() < shift.capacity) {
+            if (volunteers.size() <= shift.capacity - shift.enrolled.size()) {
                 return shift;
             }
         }
@@ -434,6 +492,23 @@ public final class VolunteerHub {
             if (count == shift.capacity) full++;
         }
         return new CapacityOverview(shifts.size(), full, capacity, enrolled, capacity - enrolled);
+    }
+
+    /**
+     * Counts theoretical whole-group slots, respecting the boundary of each
+     * shift. Does not assign volunteers or reserve places.
+     */
+    public synchronized GroupAvailability groupAvailability(int groupSize) {
+        validateCapacity(groupSize);
+        int fitting = 0, groups = 0, residual = 0;
+        for (Shift shift : shifts.values()) {
+            int free = shift.capacity - shift.enrolled.size();
+            if (free >= groupSize) fitting++;
+            groups += free / groupSize;
+            residual += free % groupSize;
+        }
+        return new GroupAvailability(groupSize, shifts.size(), fitting,
+            shifts.size() - fitting, groups, residual);
     }
 
     /** Returns a point-in-time count of registrations, not distinct volunteers. */

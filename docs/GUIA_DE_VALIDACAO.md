@@ -31,8 +31,9 @@ A demo HTTP tem apenas consultas e perde seu estado ao reiniciar.
 - Reinscrição duplicada, cancelamento e transferência entre turnos.
 - Falha de transferência não pode perder a inscrição de origem.
 - Concorrência não deve produzir mais inscritos que a capacidade.
+- Priorização em grupo: prévia não reserva; confirmação recalcula e inscreve todos no primeiro candidato com vagas suficientes; duplicados, falta de vagas e concorrência preservam atomicidade.
 - Priorização automática; cópia de listas fora do bloqueio, limite efetivo de 100 IDs e validação integral antes de inscrição.
-- [Pacote candidato](CANDIDATO.md): rejeição de aliases (hard links) e fontes modificadas ou substituídas durante a leitura, ZIP privado em POSIX, limpeza após falha de escrita, ZIP determinístico, manifesto, execução Java extraída, testes HTTP e verificação do JAR Spring extraído pelo CI.
+- [Pacote candidato](CANDIDATO.md): rejeição de aliases (hard links) e fontes modificadas ou substituídas durante a leitura (inclusive fontes já coletadas, revalidadas antes de criar o ZIP), ZIP privado em POSIX, limpeza após falha de escrita, ZIP determinístico, manifesto, execução Java extraída, testes HTTP e verificação do JAR Spring extraído pelo CI.
 - Nomes de ação rejeitam separadores Unicode de linha e parágrafo e todos os controles bidirecionais explícitos antes de cadastrar, renomear ou consultar; acentos e emojis válidos permanecem. A API retorna 400 para esses filtros inválidos. Testar também marcas Unicode isoladas (acentos, marcas espaçadoras, envolventes e suplementares), preservando rótulos com caracteres-base e inscrições existentes.
 - Filtros HTTP repetidos retornam 400, inclusive chaves percent-encoded equivalentes, sem confundir uma vírgula literal no nome da ação ou alterar vagas.
 

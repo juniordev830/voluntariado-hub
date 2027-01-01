@@ -771,7 +771,153 @@ public final class VolunteerHubTest {
         }
     }
 
+    private static void groupPriorityPreviewAndEnrollmentAreAtomic() {
+        var hub = new VolunteerHub();
+        hub.addShift("small", "Acao A", 1);
+        hub.addShift("first", "Acao B", 2);
+        hub.addShift("next", "Acao C", 3);
+        var candidates = List.of("small", "first", "next");
+        var group = List.of("fixture-one", "fixture-two");
+        var before = hub.listShifts();
+        var preview = hub.previewGroupFirstAvailable(candidates, group);
+        check(preview.id().equals("first") && preview.enrolled() == 0, "Deve prever a primeira vaga para todo o grupo");
+        check(hub.listShifts().equals(before), "Previa nao reserva vagas");
+        hub.enroll("first", "ocupado");
+        var selected = hub.enrollGroupFirstAvailable(candidates, group);
+        check(selected.id().equals("next") && selected.enrolled() == 2, "Confirmacao deve recalcular");
+        check(hub.getShift("first").enrolled() == 1, "Nenhuma inscricao parcial");
+        check(hub.shiftsForVolunteer("fixture-one").equals(List.of(selected)), "Primeira pessoa inscrita");
+        check(hub.shiftsForVolunteer("fixture-two").equals(List.of(selected)), "Segunda pessoa inscrita");
+
+        before = hub.listShifts();
+        fails(IllegalStateException.class, () -> hub.enrollGroupFirstAvailable(candidates, List.of("fixture-one", "other")));
+        fails(IllegalStateException.class, () -> hub.enrollGroupFirstAvailable(candidates, List.of("a", "b")));
+        fails(IllegalArgumentException.class, () -> hub.previewGroupFirstAvailable(List.of("small", "unknown"), group));
+        fails(IllegalArgumentException.class, () -> hub.enrollGroupFirstAvailable(candidates, List.of("a", "a")));
+        fails(IllegalArgumentException.class, () -> hub.enrollGroupFirstAvailable(candidates, List.of()));
+        check(hub.listShifts().equals(before), "Falhas devem preservar todos os turnos");
+    }
+
+    private static void concurrentGroupPriorityEnrollment() throws InterruptedException {
+        var hub = new VolunteerHub();
+        hub.addShift("first", "Acao A", 3);
+        var start = new CountDownLatch(1);
+        var successes = new AtomicInteger();
+        var unexpected = new AtomicReference<Throwable>();
+        List<Thread> workers = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            int id = i;
+            var worker = new Thread(() -> {
+                try {
+                    start.await();
+                    hub.enrollGroupFirstAvailable(List.of("first"), List.of("a" + id, "b" + id));
+                    successes.incrementAndGet();
+                } catch (IllegalStateException expectedFull) {
+                    // The next two-person group cannot fit the remaining place.
+                } catch (Throwable error) {
+                    unexpected.compareAndSet(null, error);
+                }
+            });
+            workers.add(worker);
+            worker.start();
+        }
+        start.countDown();
+        for (Thread worker : workers) worker.join();
+        if (unexpected.get() != null) throw new AssertionError(unexpected.get());
+        check(successes.get() == 1 && hub.getShift("first").enrolled() == 2,
+            "Apenas um grupo inteiro pode ser aceito");
+    }
+
+    private static void atomicCapacityChanges() {
+        var hub = new VolunteerHub();
+        hub.addShift("a", "Acao", 4);
+        hub.addShift("b", "Acao", 3);
+        hub.enroll("b", "fixture-1");
+        hub.enroll("b", "fixture-2");
+        var before = hub.listShifts();
+        var first = new VolunteerHub.CapacityChange("a", 7);
+        fails(IllegalStateException.class, () -> hub.resizeShifts(List.of(first,
+            new VolunteerHub.CapacityChange("b", 1))));
+        fails(IllegalArgumentException.class, () -> hub.resizeShifts(List.of(first,
+            new VolunteerHub.CapacityChange("missing", 3))));
+        fails(IllegalArgumentException.class, () -> hub.resizeShifts(List.of(first, first)));
+        fails(IllegalArgumentException.class, () -> hub.resizeShifts(List.of(first,
+            new VolunteerHub.CapacityChange("b", 0))));
+        fails(IllegalArgumentException.class, () -> hub.resizeShifts(List.of()));
+        fails(IllegalArgumentException.class, () -> hub.resizeShifts(null));
+        check(hub.listShifts().equals(before), "Falha em lote preserva todas as capacidades");
+        var result = hub.resizeShifts(List.of(new VolunteerHub.CapacityChange("b", 2), first));
+        check(result.equals(List.of(hub.getShift("b"), hub.getShift("a"))), "Ordem do lote");
+        check(result.get(0).capacity() == 2 && result.get(0).enrolled() == 2
+            && result.get(1).capacity() == 7, "Capacidades alteradas, inscricoes preservadas");
+        try {
+            result.clear();
+            throw new AssertionError("Resultado deve ser imutavel");
+        } catch (UnsupportedOperationException expected) { }
+    }
+
+    private static void concurrentCapacityBatchesRemainWhole() throws InterruptedException {
+        var hub = new VolunteerHub();
+        hub.addShift("a", "Acao", 2);
+        hub.addShift("b", "Acao", 2);
+        var start = new CountDownLatch(1);
+        var unexpected = new AtomicReference<Throwable>();
+        var readers = new ArrayList<Thread>();
+        for (int i = 0; i < 4; i++) {
+            final int capacity = i + 2;
+            readers.add(new Thread(() -> {
+                try {
+                    start.await();
+                    for (int n = 0; n < 100; n++) {
+                        hub.resizeShifts(List.of(new VolunteerHub.CapacityChange("a", capacity),
+                            new VolunteerHub.CapacityChange("b", capacity)));
+                        var snapshot = hub.listShifts();
+                        check(snapshot.get(0).capacity() == snapshot.get(1).capacity(),
+                            "Leitura nao pode observar metade do lote");
+                    }
+                } catch (Throwable failure) {
+                    unexpected.compareAndSet(null, failure);
+                }
+            }));
+        }
+        readers.forEach(Thread::start);
+        start.countDown();
+        for (var reader : readers) reader.join();
+        if (unexpected.get() != null) throw new AssertionError(unexpected.get());
+    }
+
+    private static void summarizesGroupAvailabilityWithoutReservation() {
+        var hub = new VolunteerHub();
+        check(hub.groupAvailability(3).equals(new VolunteerHub.GroupAvailability(3, 0, 0, 0, 0, 0)),
+            "Catalogo vazio deve retornar zeros");
+        hub.addShift("a", "Acao", 6);
+        hub.addShift("b", "Acao", 4);
+        hub.addShift("c", "Acao", 2);
+        hub.addShift("d", "Acao", 1);
+        hub.enroll("b", "ficticio-1");
+        hub.enroll("d", "ficticio-2");
+        var before = hub.listShifts();
+        var overview = hub.groupAvailability(3);
+        check(overview.equals(new VolunteerHub.GroupAvailability(3, 4, 2, 2, 3, 2)),
+            "Grupos teoricos e vagas residuais devem respeitar cada turno");
+        check(hub.listShifts().equals(before), "Consulta nao reserva vagas");
+        check(hub.groupAvailability(1).equals(new VolunteerHub.GroupAvailability(1, 4, 3, 1, 11, 0)),
+            "Grupo unitario equivale a vagas livres");
+        check(hub.groupAvailability(10000).equals(new VolunteerHub.GroupAvailability(10000, 4, 0, 4, 0, 11)),
+            "Limite superior permitido e vagas residuais");
+        fails(IllegalArgumentException.class, () -> hub.groupAvailability(0));
+        fails(IllegalArgumentException.class, () -> hub.groupAvailability(10001));
+        hub.enroll("a", "ficticio-3");
+        check(overview.possibleGroups() == 3, "Snapshot nao muda apos inscricao");
+        check(hub.groupAvailability(3).possibleGroups() == 2, "Novo snapshot deve recalcular");
+    }
+
     public static void main(String[] args) throws InterruptedException {
+        summarizesGroupAvailabilityWithoutReservation();
+        atomicCapacityChanges();
+        concurrentCapacityBatchesRemainWhole();
+        groupPriorityPreviewAndEnrollmentAreAtomic();
+        concurrentGroupPriorityEnrollment();
         rejectsInvisibleOnlyActionNames();
         combiningMarksNeedActionLabelContent();
         diagnosticsDoNotEchoIdentifiers();

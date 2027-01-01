@@ -157,6 +157,47 @@ class CandidateTest(unittest.TestCase):
             self.assertFalse(output.exists())
             self.assertEqual(b"replacement fixture", allowed.read_bytes())
 
+    def test_rejects_change_to_source_already_collected(self):
+        for change in ("edit", "replace"):
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder).resolve()
+                first = root / "README.md"
+                second = root / "pom.xml"
+                first.write_bytes(b"synthetic original")
+                second.write_bytes(b"second fixture")
+                previous = root / "previous.zip"
+                previous.write_bytes(b"previous")
+                output = root / "candidate.zip"
+                revised = b"synthetic revised!"
+                original_open = os.open
+                changed = False
+
+                def change_before_next_open(filename, flags, *args, **kwargs):
+                    nonlocal changed
+                    if not changed and Path(filename) == second:
+                        changed = True
+                        before = first.stat()
+                        if change == "replace":
+                            replacement = root / "replacement"
+                            replacement.write_bytes(revised)
+                            replacement.replace(first)
+                        else:
+                            self.assertEqual(len(revised), before.st_size)
+                            first.write_bytes(revised)
+                            os.utime(first, ns=(before.st_atime_ns, before.st_mtime_ns + 2_000_000_000))
+                    return original_open(filename, flags, *args, **kwargs)
+
+                with patch.object(package, "ROOT", root), patch.object(
+                    package, "FILES", ("README.md", "pom.xml")
+                ), patch.object(os, "open", side_effect=change_before_next_open):
+                    with self.assertRaises(ValueError):
+                        package.build(output)
+                self.assertTrue(changed)
+                self.assertFalse(output.exists())
+                self.assertEqual(revised, first.read_bytes())
+                self.assertEqual(b"second fixture", second.read_bytes())
+                self.assertEqual(b"previous", previous.read_bytes())
+
     @unittest.skipUnless(os.name == "posix", "POSIX file permissions")
     def test_archive_is_private_even_with_permissive_umask(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -182,7 +223,6 @@ class CandidateTest(unittest.TestCase):
             output = Path(folder) / "candidate.zip"
 
             def replace_then_fail(*args, **kwargs):
-                output.unlink()
                 output.write_bytes(b"replacement fixture")
                 raise OSError("synthetic write failure")
 
@@ -190,6 +230,39 @@ class CandidateTest(unittest.TestCase):
                 with self.assertRaises(OSError):
                     package.build(output)
             self.assertEqual(b"replacement fixture", output.read_bytes())
+
+    def test_destination_is_not_visible_during_failed_write(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            output = root / "candidate.zip"
+
+            def fail(*args, **kwargs):
+                self.assertFalse(output.exists())
+                raise OSError("synthetic write failure")
+
+            with patch.object(zipfile.ZipFile, "writestr", side_effect=fail):
+                with self.assertRaises(OSError):
+                    package.build(output)
+            self.assertEqual([], list(root.iterdir()))
+
+    def test_rejects_source_changed_during_archive_write(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            source = root / "README.md"
+            source.write_bytes(b"synthetic original")
+            output = root / "candidate.zip"
+            original = zipfile.ZipFile.writestr
+
+            def mutate(archive, *args, **kwargs):
+                source.write_bytes(b"synthetic changed during archive")
+                return original(archive, *args, **kwargs)
+
+            with patch.object(package, "ROOT", root), patch.object(package, "FILES", ("README.md",)):
+                with patch.object(zipfile.ZipFile, "writestr", new=mutate):
+                    with self.assertRaises(ValueError):
+                        package.build(output)
+            self.assertFalse(output.exists())
+            self.assertEqual([source], list(root.iterdir()))
 
     def test_reproducible_complete_and_executable(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -226,6 +299,8 @@ class CandidateTest(unittest.TestCase):
             preview = run("java", "-cp", "out", "examples/PreviaDeInscricao.java", cwd=extracted)
             self.assertIn("Turno na prévia: manha", preview)
             self.assertIn("Turno confirmado: tarde", preview)
+            self.assertIn("Turno na prévia do grupo: noite", preview)
+            self.assertIn("Turno confirmado do grupo: noite", preview)
             print(f"Candidato: {len(original)} bytes SHA256 {hashlib.sha256(original).hexdigest()}")
 
 
